@@ -15,6 +15,18 @@ Entry format:
 
 ## Log
 
+### 2026-11-28 — fix-143-map-hover (bug #143, found at the testing party)
+**What changed:**
+- `zones/static/zones/js/map.js`: the hover outline is drawn in its own non-clickable pane (`hoverPane`) instead of restyling the zone and calling `bringToFront()`; only one zone is hovered at a time (hovering a new zone clears the old outline and tooltip; leaving the map clears the hover); a name box Leaflet opens for any other zone (it opens them late when a map drag ends) is closed on `tooltipopen`.
+- New `zones/tests/map_hover.test.js` (8 tests: one outline and name box at a time, leaving clears them, a missed `mouseout` leaves nothing stuck, a name box opened late for another zone or with no zone hovered is closed, clicking the hovered zone keeps its box, leaving the map clears the hover, a late `mouseout` from an old zone is ignored).
+- Docs: `decisions.md` (bug #143 section).
+
+**Decisions made (also in `decisions.md`):** fix the cause (no DOM move on hover) and also track the single hovered zone, rather than only removing `bringToFront()`; also close any name box Leaflet opens for a zone that isn't hovered (the after-drag case).
+
+**Tests:** 198 Node tests OK (the new hover tests fail on the old `map.js`, and the two late-box tests fail without the `tooltipopen` guard). Checked in the browser: hover sweeps leave nothing open; a name box opened for a non-hovered zone closes at once. No Python changes.
+
+**Next step:** check in Chrome locally (issue's steps: Thursday 2:00, sweep Manhattan → Queens → Bronx → Brooklyn → water; also drag the map across zones; pickup/dropoff borders still show; `/compare` still works), then open the PR into `develop` with "Fixes #143". After merge, check on Integration, then on Production after the next release, and comment on the issue for Team 1.
+
 ### 2026-11-18 — us42-zone-names (US42 #116, stacked on US41 #115)
 **What changed:**
 - `Zone.edited_by_admin`, `edited_by`, `edited_at` (`zones/models.py`, migration `zones/0008_zone_admin_edits`, three columns with database defaults).
