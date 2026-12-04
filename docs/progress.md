@@ -15,6 +15,11 @@ Entry format:
 
 ## Log
 
+### 2026-12-04 — fix-141-reserved-display-names, review change (bug #141, PR #159)
+**What changed:** `is_reserved` no longer joins any neighbouring words, which refused "Mo D". Only a run of single letters is joined ("A.D.M.I.N", "A D M I N" are still refused); the site's name is still refused across words ("Taxi Scope"). New tests: short two-word names ("Mo D", "Ad Min", "Sup Port", "Sys Tem") and single letters next to a longer word ("A Dmin") are allowed; more single-letter cases are refused ("A D M I N", "Team M.O.D", "S.T.A.F.F.S"). `decisions.md` bug #141 section updated (the "Mo D" known edge is gone).
+
+**Tests:** the new allowed-name tests fail on the previous rule (11 cases) and pass now. 1460 Django tests OK (4 skipped), coverage 100%, 198 Node tests OK, black and flake8 pass, run against the local Docker database (`taxiscope-db`).
+
 ### 2026-12-04 — fix-141-reserved-display-names (bug #141, found at the testing party)
 **What changed:**
 - `accounts/forms.py`: `is_reserved(name)` replaces the exact-match check. A display name is refused ("That name is reserved. Choose another one.", unchanged) when it contains a reserved word as a whole word, ignoring capitals and splitting at spaces, dots, dashes, underscores, capitals and digits, also spread over neighbouring words ("Taxi Scope") or plural ("Admins"); "taxiscope" is refused anywhere. `RESERVED_NAMES` is now `RESERVED_WORDS` (+ `SITE_NAME`).

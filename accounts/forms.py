@@ -200,21 +200,30 @@ NAME_WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
 
 def is_reserved(name):
     """True if the name contains a reserved word (or its plural with "s")
-    ignoring capitals, as one word or spread over words next to each other
-    ("Taxi Scope", "A.D.M.I.N"), or contains the site's name anywhere."""
+    ignoring capitals: as a word of its own, spelled out in single letters
+    ("A.D.M.I.N", "A D M I N"), or the site's name anywhere ("Taxi Scope",
+    "MyTaxiscope"). Longer words are never joined up, so "Mo D" is fine."""
     words = [word.lower() for word in NAME_WORD.findall(name)]
     if SITE_NAME in "".join(words):
         return True
-    longest = max(len(word) for word in RESERVED_WORDS) + 1  # + the plural "s"
-    for start in range(len(words)):
-        joined = ""
-        for word in words[start:]:
-            joined += word
-            if len(joined) > longest:
-                break
-            if joined in RESERVED_WORDS or joined.removesuffix("s") in RESERVED_WORDS:
-                return True
-    return False
+    # Each word, and each stretch of a run of single letters joined up.
+    candidates = set(words)
+    letters = []
+    for word in words + [""]:  # "" ends the last run
+        if len(word) == 1:
+            letters.append(word)
+            continue
+        spelled = "".join(letters)
+        candidates.update(
+            spelled[i:j]
+            for i in range(len(spelled))
+            for j in range(i + 1, len(spelled) + 1)
+        )
+        letters = []
+    return any(
+        word in RESERVED_WORDS or word.removesuffix("s") in RESERVED_WORDS
+        for word in candidates
+    )
 
 
 class DisplayNameForm(forms.Form):

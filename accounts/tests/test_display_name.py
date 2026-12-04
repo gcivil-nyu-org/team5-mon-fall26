@@ -148,9 +148,12 @@ class DisplayNameFormTests(TestCase):
             "NYCStaff",
             "Taxi Scope",
             "Taxi-Scope Help",
-            "Ad Min Team",
             "A.D.M.I.N",
+            "A D M I N",
+            "a-d-m-i-n team",
+            "Team M.O.D",
             "s u p p o r t",
+            "S.T.A.F.F.S",
         ):
             with self.subTest(name=name):
                 self.assertEqual(self.errors_for(name), [NAME_RESERVED])
@@ -159,6 +162,27 @@ class DisplayNameFormTests(TestCase):
         for name in ("taxiscopesupport", "MyTaxiscope", "xTAXISCOPEx", "taxiscopehelp"):
             with self.subTest(name=name):
                 self.assertEqual(self.errors_for(name), [NAME_RESERVED])
+
+    def test_short_words_that_spell_a_reserved_word_together_are_allowed(self):
+        # Only a run of single letters is joined up ("A.D.M.I.N"), so short
+        # two-word names aren't caught by accident.
+        for name in (
+            "Mo D",
+            "Mo D.",
+            "Ad Min",
+            "Sup Port",
+            "Sys Tem",
+            "Staf F",
+            "Jo Mo D",
+            "M Od",
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(self.cleaned(name), name)
+
+    def test_single_letters_next_to_a_longer_word_are_not_joined_to_it(self):
+        for name in ("A Dmin", "S Upport", "A.D. Min"):
+            with self.subTest(name=name):
+                self.assertEqual(self.cleaned(name), name)
 
     def test_ordinary_names_that_merely_contain_the_letters_are_allowed(self):
         # Whole words only, so ordinary names aren't caught by accident.
