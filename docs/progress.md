@@ -15,6 +15,18 @@ Entry format:
 
 ## Log
 
+### 2026-12-04 — fix-141-reserved-display-names (bug #141, found at the testing party)
+**What changed:**
+- `accounts/forms.py`: `is_reserved(name)` replaces the exact-match check. A display name is refused ("That name is reserved. Choose another one.", unchanged) when it contains a reserved word as a whole word, ignoring capitals and splitting at spaces, dots, dashes, underscores, capitals and digits, also spread over neighbouring words ("Taxi Scope") or plural ("Admins"); "taxiscope" is refused anywhere. `RESERVED_NAMES` is now `RESERVED_WORDS` (+ `SITE_NAME`).
+- `accounts/tests/test_display_name.py`: names with a reserved word (the issue's "TaxiScope Support" and "Admin Team"), with separators and digits, split by capitals or separators, the site's name inside a word, ordinary names that must stay allowed ("Badminton Fan", "Stafford", "Supporter"), and the issue's steps on `/accounts/display-name/`.
+- Docs: `decisions.md` (bug #141 section, note on the US30 reserved names).
+
+**Decisions made (also in `decisions.md`):** whole words (not substrings) so ordinary names pass; the site's name anywhere; names saved before the fix are left alone.
+
+**Tests:** the new tests fail on the old check (38 failing cases) and pass now. 1458 Django tests OK (4 skipped), coverage 100%, 198 Node tests OK, black and flake8 pass.
+
+**Next step:** PR into `develop` with "Closes #141"; teammate review. After merge, check on Integration; existing staff-like names (if any) on Production can be renamed in the admin.
+
 ### 2026-11-28 — fix-143-map-hover (bug #143, found at the testing party)
 **What changed:**
 - `zones/static/zones/js/map.js`: the hover outline is drawn in its own non-clickable pane (`hoverPane`) instead of restyling the zone and calling `bringToFront()`; only one zone is hovered at a time (hovering a new zone clears the old outline and tooltip; leaving the map clears the hover); a name box Leaflet opens for any other zone (it opens them late when a map drag ends) is closed on `tooltipopen`.
