@@ -24,6 +24,20 @@ from .models import (
 MAX_DAYS_AHEAD = 14
 STEP_MINUTES = 15
 
+
+class MultilineField(forms.CharField):
+    """Bug #152: a textarea's text with every line break as \\n.
+
+    The box's maxlength counts a line break as 1 character, but the browser
+    sends it as \\r\\n (2). \\r\\n and \\r become \\n before the length check, so
+    the browser and the server count the same, and the text is stored that
+    way."""
+
+    def to_python(self, value):
+        value = super().to_python(value)
+        return value.replace("\r\n", "\n").replace("\r", "\n")
+
+
 SAME_ZONES = "Choose a dropoff zone that is different from the pickup zone."
 DEPARTURE_REQUIRED = "Enter the departure date and time."
 DEPARTURE_PAST = "Choose a departure time in the future."
@@ -92,7 +106,7 @@ class RidePostForm(forms.ModelForm):
         initial=1,
         help_text="How many other riders can join you.",
     )
-    note = forms.CharField(
+    note = MultilineField(
         label="Note (optional)",
         required=False,
         max_length=NOTE_MAX_LENGTH,
@@ -311,7 +325,7 @@ MESSAGE_TOO_LONG = f"Keep your message to {MESSAGE_MAX_LENGTH} characters or few
 class RideMessageForm(forms.Form):
     """US36 #98: one message, 1 to 500 characters after trimming spaces."""
 
-    text = forms.CharField(
+    text = MultilineField(
         label="Message",
         max_length=MESSAGE_MAX_LENGTH,
         strip=True,
@@ -334,6 +348,7 @@ class ContentReportForm(forms.ModelForm):
     class Meta:
         model = ContentReport
         fields = ["reason", "note"]
+        field_classes = {"note": MultilineField}
         labels = {"reason": "Why are you reporting this?", "note": "Note (optional)"}
         help_texts = {
             "note": f"Up to {REPORT_NOTE_MAX_LENGTH} characters. Only admins see it."

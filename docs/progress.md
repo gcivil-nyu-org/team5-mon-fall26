@@ -15,6 +15,18 @@ Entry format:
 
 ## Log
 
+### 2026-12-04 — fix-152-line-break-length (bug #152, found at the testing party)
+**What changed:**
+- `rides/forms.py`: new `MultilineField` (a `CharField` that turns `\r\n` and `\r` into `\n` before the length check). Used by the ride note (post and edit), the message and the content report note. Limits and messages unchanged.
+- New `rides/tests/test_line_breaks.py`: the issue's message (10 lines of 49 + "!") and report note (10 lines of 29); text exactly at each limit with `\r\n` line breaks is accepted and stored with `\n`; one character over is refused with the field's message; a lone `\r` becomes `\n`.
+- Docs: `decisions.md` (bug #152 section).
+
+**Decisions made (also in `decisions.md`):** normalize on the server (not in the browser), store the normalized text, use the field for every future textarea with a limit. Fare reports have no free-text field, so `reports/forms.py` (being changed for #149 and #140) is untouched.
+
+**Tests:** 10 of the 12 new tests fail before the fix (the "one over" cases already passed). 1464 Django tests OK (4 skipped), coverage 100%, 198 Node tests OK, black and flake8 pass.
+
+**Next step:** PR into `develop` with "Closes #152"; teammate review. After merge, repeat the issue's steps on Integration.
+
 ### 2026-11-28 — fix-143-map-hover (bug #143, found at the testing party)
 **What changed:**
 - `zones/static/zones/js/map.js`: the hover outline is drawn in its own non-clickable pane (`hoverPane`) instead of restyling the zone and calling `bringToFront()`; only one zone is hovered at a time (hovering a new zone clears the old outline and tooltip; leaving the map clears the hover); a name box Leaflet opens for any other zone (it opens them late when a map drag ends) is closed on `tooltipopen`.
