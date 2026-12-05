@@ -173,8 +173,10 @@ NAME_TAKEN = "That display name is already taken. Choose another one."
 # rider's "Alex" past the case-insensitive uniqueness check.
 ALLOWED_NAME = re.compile(r"[A-Za-z0-9 ._-]+")
 HAS_LETTER_OR_NUMBER = re.compile(r"[A-Za-z0-9]")
-# Compared ignoring capitals, so nobody can pose as the site or its staff.
-RESERVED_NAMES = frozenset(
+# Bug #141: a name containing one of these words is refused, so nobody can
+# pose as the site or its staff ("TaxiScope Support", "Admin Team"). Whole
+# words only, so "Badminton Fan" or "Stafford" are fine; see is_reserved().
+RESERVED_WORDS = frozenset(
     {
         "admin",
         "administrator",
@@ -185,9 +187,43 @@ RESERVED_NAMES = frozenset(
         "system",
         "official",
         "taxiscope",
-        "taxiscope nyc",
     }
 )
+# The site's own name is refused anywhere, even inside a word
+# ("MyTaxiscope"): no ordinary name contains it.
+SITE_NAME = "taxiscope"
+# A name's words: split at spaces, dots, dashes and underscores, at a change
+# from lower case to capitals ("AdminTeam", "NYCStaff") and between letters
+# and digits ("admin1").
+NAME_WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
+
+
+def is_reserved(name):
+    """True if the name contains a reserved word (or its plural with "s")
+    ignoring capitals: as a word of its own, spelled out in single letters
+    ("A.D.M.I.N", "A D M I N"), or the site's name anywhere ("Taxi Scope",
+    "MyTaxiscope"). Longer words are never joined up, so "Mo D" is fine."""
+    words = [word.lower() for word in NAME_WORD.findall(name)]
+    if SITE_NAME in "".join(words):
+        return True
+    # Each word, and each stretch of a run of single letters joined up.
+    candidates = set(words)
+    letters = []
+    for word in words + [""]:  # "" ends the last run
+        if len(word) == 1:
+            letters.append(word)
+            continue
+        spelled = "".join(letters)
+        candidates.update(
+            spelled[i:j]
+            for i in range(len(spelled))
+            for j in range(i + 1, len(spelled) + 1)
+        )
+        letters = []
+    return any(
+        word in RESERVED_WORDS or word.removesuffix("s") in RESERVED_WORDS
+        for word in candidates
+    )
 
 
 class DisplayNameForm(forms.Form):
@@ -223,7 +259,7 @@ class DisplayNameForm(forms.Form):
             raise forms.ValidationError(NAME_OTHER_CHARACTERS)
         if not HAS_LETTER_OR_NUMBER.search(name):
             raise forms.ValidationError(NAME_NEEDS_LETTER)
-        if name.lower() in RESERVED_NAMES:
+        if is_reserved(name):
             raise forms.ValidationError(NAME_RESERVED)
         if name.lower() == self.user.email.split("@")[0].lower():
             raise forms.ValidationError(NAME_IS_EMAIL_START)
