@@ -15,6 +15,17 @@ Entry format:
 
 ## Log
 
+### 2026-12-04 — fix-152-line-break-length (bug #152, found at the testing party)
+**What changed:**
+- `rides/forms.py`: new `MultilineField` (a `CharField` that turns `\r\n` and `\r` into `\n` before the length check). Used by the ride note (post and edit), the message and the content report note. Limits and messages unchanged.
+- New `rides/tests/test_line_breaks.py`: the issue's message (10 lines of 49 + "!") and report note (10 lines of 29); text exactly at each limit with `\r\n` line breaks is accepted and stored with `\n`; one character over is refused with the field's message; a lone `\r` becomes `\n`.
+- Docs: `decisions.md` (bug #152 section).
+
+**Decisions made (also in `decisions.md`):** normalize on the server (not in the browser), store the normalized text, use the field for every future textarea with a limit. Fare reports have no free-text field, so `reports/forms.py` (being changed for #149 and #140) is untouched.
+
+**Tests:** 10 of the 12 new tests fail before the fix (the "one over" cases already passed). 1464 Django tests OK (4 skipped), coverage 100%, 198 Node tests OK, black and flake8 pass.
+
+**Next step:** PR into `develop` with "Closes #152"; teammate review. After merge, repeat the issue's steps on Integration.
 ### 2026-12-04 — fix-141-reserved-display-names, review change (bug #141, PR #159)
 **What changed:** `is_reserved` no longer joins any neighbouring words, which refused "Mo D". Only a run of single letters is joined ("A.D.M.I.N", "A D M I N" are still refused); the site's name is still refused across words ("Taxi Scope"). New tests: short two-word names ("Mo D", "Ad Min", "Sup Port", "Sys Tem") and single letters next to a longer word ("A Dmin") are allowed; more single-letter cases are refused ("A D M I N", "Team M.O.D", "S.T.A.F.F.S"). `decisions.md` bug #141 section updated (the "Mo D" known edge is gone).
 
