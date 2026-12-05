@@ -104,6 +104,105 @@ class DisplayNameFormTests(TestCase):
             with self.subTest(name=name):
                 self.assertEqual(self.errors_for(name), [NAME_RESERVED])
 
+    def test_names_containing_a_reserved_word_are_rejected(self):
+        # Bug #141: only exact matches were refused.
+        for name in (
+            "TaxiScope Support",
+            "Admin Team",
+            "Team Admin",
+            "the admin",
+            "Support Desk",
+            "Ride Moderator",
+            "Mod Squad",
+            "NYC Staff",
+            "Official Rider",
+            "System Bot",
+            "Administrator 2",
+            "TaxiScope NYC Help",
+            "Helpdesk Admins",
+            "Head Moderators",
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(self.errors_for(name), [NAME_RESERVED])
+
+    def test_dots_dashes_underscores_and_digits_dont_hide_a_reserved_word(self):
+        for name in (
+            "admin.team",
+            "team-admin",
+            "support_desk",
+            "Admin_42",
+            "admin1",
+            "42admin",
+            "-admin-",
+            "Mod.Squad",
+            "staff_only",
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(self.errors_for(name), [NAME_RESERVED])
+
+    def test_a_reserved_word_split_by_capitals_or_separators_is_rejected(self):
+        for name in (
+            "TaxiScopeSupport",
+            "AdminTeam",
+            "TeamAdmin",
+            "NYCStaff",
+            "Taxi Scope",
+            "Taxi-Scope Help",
+            "A.D.M.I.N",
+            "A D M I N",
+            "a-d-m-i-n team",
+            "Team M.O.D",
+            "s u p p o r t",
+            "S.T.A.F.F.S",
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(self.errors_for(name), [NAME_RESERVED])
+
+    def test_the_sites_name_is_rejected_anywhere_in_a_name(self):
+        for name in ("taxiscopesupport", "MyTaxiscope", "xTAXISCOPEx", "taxiscopehelp"):
+            with self.subTest(name=name):
+                self.assertEqual(self.errors_for(name), [NAME_RESERVED])
+
+    def test_short_words_that_spell_a_reserved_word_together_are_allowed(self):
+        # Only a run of single letters is joined up ("A.D.M.I.N"), so short
+        # two-word names aren't caught by accident.
+        for name in (
+            "Mo D",
+            "Mo D.",
+            "Ad Min",
+            "Sup Port",
+            "Sys Tem",
+            "Staf F",
+            "Jo Mo D",
+            "M Od",
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(self.cleaned(name), name)
+
+    def test_single_letters_next_to_a_longer_word_are_not_joined_to_it(self):
+        for name in ("A Dmin", "S Upport", "A.D. Min"):
+            with self.subTest(name=name):
+                self.assertEqual(self.cleaned(name), name)
+
+    def test_ordinary_names_that_merely_contain_the_letters_are_allowed(self):
+        # Whole words only, so ordinary names aren't caught by accident.
+        for name in (
+            "Badminton Fan",
+            "Admiral Ackbar",
+            "Desmond",
+            "Modesto",
+            "Modi Rider",
+            "Stafford",
+            "Ecosystem Lover",
+            "Supporter",
+            "Officially Late",
+            "Taxi Driver",
+            "Scope Rider",
+            "Taxi Fan Scope",
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(self.cleaned(name), name)
+
     def test_a_name_taken_by_someone_else_is_rejected_whatever_the_capitals(self):
         Profile.objects.create(user=self.other, display_name="Alex")
         for name in ("Alex", "alex", "ALEX", "  aLeX "):
@@ -230,6 +329,16 @@ class DisplayNamePageTests(TestCase):
         self.assertContains(response, NAME_TAKEN)
         self.assertContains(response, f'name="next" value="{self.account_url}"')
         self.assertFalse(Profile.objects.filter(user=self.user).exists())
+
+    def test_a_staff_like_name_is_refused_on_the_page(self):
+        # Bug #141's steps: "admin" was refused but these were saved.
+        for name in ("admin", "TaxiScope Support", "Admin Team"):
+            with self.subTest(name=name):
+                response = self.save(name, next_page=str(self.account_url))
+
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, NAME_RESERVED)
+                self.assertFalse(Profile.objects.filter(user=self.user).exists())
 
     def test_the_page_explains_who_sees_the_name(self):
         response = self.client.get(self.url)
