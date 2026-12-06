@@ -2,6 +2,7 @@
 (email and Sign out, or Sign in and Sign up)."""
 
 from django.contrib.auth import get_user_model
+from django.contrib.staticfiles import finders
 from django.test import TestCase
 from django.urls import reverse
 
@@ -50,11 +51,11 @@ class SiteHeaderTests(TestCase):
 
     def header(self, response):
         html = response.content.decode()
-        start = html.index('<header class="site-header">')
+        start = html.index('<header class="site-header')
         return html[start : html.index("</header>", start)]
 
     def assert_same_links(self, response):
-        self.assertContains(response, 'class="site-header"', count=1)
+        self.assertContains(response, '<header class="site-header', count=1)
         self.assertContains(response, 'class="site-nav"', count=1)
         for url_name, text in NAV_LINKS:
             self.assertContains(
@@ -132,3 +133,33 @@ class SiteHeaderTests(TestCase):
         for name in GUEST_PAGES:
             with self.subTest(page=name):
                 self.assertContains(self.page(name), "accounts/css/site-header.css")
+
+
+class PhoneWidthTests(TestCase):
+    """Bug #153: the header fits at phone width and long names stay in their cards.
+    Layout is CSS, so these check the hooks and rules that the fix relies on."""
+
+    def css(self, path):
+        return (finders.find(path) and open(finders.find(path)).read()) or ""
+
+    def test_map_and_compare_keep_a_one_row_header_other_pages_wrap(self):
+        for name in ["zones:map", "zones:compare"]:
+            with self.subTest(page=name):
+                self.assertContains(
+                    self.client.get(reverse(name)),
+                    '<header class="site-header site-header--one-row">',
+                )
+        self.assertContains(
+            self.client.get(reverse("accounts:signin")), '<header class="site-header">'
+        )
+
+    def test_header_rules_for_phone_width(self):
+        css = self.css("accounts/css/site-header.css")
+        self.assertIn("@media (max-width: 600px)", css)
+        self.assertIn("overflow-x: auto", css)  # one-row header scrolls inside itself
+        self.assertIn("text-overflow: ellipsis", css)  # long email shortened
+        self.assertIn("white-space: nowrap", css)  # links never break inside
+
+    def test_long_names_break_inside_cards(self):
+        self.assertIn("overflow-wrap: anywhere", self.css("routes/css/routes.css"))
+        self.assertIn("overflow-wrap: anywhere", self.css("zones/css/map.css"))

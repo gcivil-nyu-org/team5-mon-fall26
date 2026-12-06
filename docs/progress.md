@@ -11,6 +11,14 @@ Entry format:
 
 ## Current sprint
 
+### 2026-12-06 — fix-153-phone-header-long-names (bug #153, found at the testing party; built on fix-125)
+**What changed:** CSS only. `accounts/css/site-header.css`: at 600px and below the header wraps under the title on inner pages; on the map and Compare (`site-header--one-row`, set in `_site_header.html`) it stays one row and the links scroll sideways inside it; long emails end in "…". `routes/css/routes.css`: `.routes-page` breaks words longer than the card. `zones/css/map.css`: the selection card does the same, and at phone width it no longer ends 29px past the screen. No model, migration, API or dependency change.
+- Docs: `decisions.md` (bug #153 section).
+
+**Tests:** `accounts/tests/test_site_header.py` gains `PhoneWidthTests` (the one-row class only on the map and Compare; the CSS rules the fix relies on). `manage.py test`: 1481 tests, OK (4 skipped); black, flake8 and the Node tests pass. Checked in Chrome at 390 x 844 and 1280 x 800, signed in with a 60-character email and 50-character names: no page scrolls sideways; on the map the last link (Sign out) is reachable by scrolling the header.
+
+**Next step:** PR into `develop` with "Closes #153" after #125 is merged (this branch contains #125's commit); teammate review. Check on a real phone on Integration.
+
 ### 2026-12-06 — fix-125-shared-header (bug #125, found at the testing party)
 **What changed:** one header for every page, `accounts/templates/accounts/_site_header.html` (styles: `accounts/static/accounts/css/site-header.css`), included by `zones/map.html`, `zones/compare.html`, `routes/base.html` and `accounts/base.html` in place of their four copies. Same links in the same order everywhere (Compare, Routes, Plans, Day plans, Comparisons, Fare reports, Shared rides, My rides, Admin for staff), then the own email and Sign out, or Sign in and Sign up. The old header rules in `map.css`, `routes.css` and `accounts.css` are removed. No model, migration, API or dependency change.
 - Docs: `decisions.md` (bug #125 section; the US22 "header in two templates" and US23 "Comparisons not in the map header" notes are marked as changed).
