@@ -4,42 +4,6 @@ html, body {
   height: 100%;
 }
 
-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.5rem 1rem;
-  background: #1f2a44;
-  color: #fff;
-}
-
-/* US10 #39: account links on the right of the header. */
-.account-nav {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  font: 14px sans-serif;
-}
-
-.account-nav a,
-.account-nav .link-button {
-  color: #fff;
-}
-
-/* US11 #40: "Sign out" is a POST form (CSRF), styled like the links. */
-.signout-form {
-  margin: 0;
-}
-
-.link-button {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 .filters {
   display: flex;
   align-items: center;
@@ -163,12 +127,6 @@ header {
 
 .clear-all-btn:hover {
   background: #e0e0e0;
-}
-
-header h1 {
-  margin: 0;
-  font-size: 1.1rem;
-  font-family: sans-serif;
 }
 
 #map {
@@ -874,26 +832,3 @@ header h1 {
   font-weight: 600;
 }
 
-/* US37 #99: unread messages and new interested riders on "My rides". */
-.nav-badge {
-  display: inline-block;
-  min-width: 1.2em;
-  margin-left: 0.25rem;
-  padding: 0 0.35em;
-  border-radius: 999px;
-  background: #d93025;
-  color: #fff;
-  font-size: 12px;
-  font-weight: bold;
-  line-height: 1.5;
-  text-align: center;
-}
-
-.account-nav .visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}

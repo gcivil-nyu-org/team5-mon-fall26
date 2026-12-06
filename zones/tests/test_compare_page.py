@@ -49,8 +49,8 @@ class ComparePageTests(TestCase):
 
     def test_same_header_filters_and_map_as_the_map_page(self):
         response = self.get()
-        self.assertContains(response, "<h1>TaxiScope NYC</h1>")
-        self.assertContains(response, 'class="account-nav"')
+        self.assertContains(response, '<h1 class="site-title">TaxiScope NYC</h1>')
+        self.assertContains(response, 'class="site-nav"')
         self.assertContains(response, reverse("accounts:signin"))
         for element in ['id="day-filter"', 'id="hour-filter"', 'id="hour-value"']:
             self.assertContains(response, element)
