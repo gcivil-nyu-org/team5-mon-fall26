@@ -3,8 +3,9 @@ Bug #125: the one header every page uses (the map, Compare, the pages on routes/
 so the links and the account part are the same everywhere. Styles: accounts/static/accounts/css/site-header.css.
   page="map", page="compare": the title is the page's <h1>, as before (these pages have no other heading).
   page="compare": "Back to map" in place of "Compare" (US22: it opens the plain map).
+  On both, the header stays one row (bug #153); the links scroll sideways inside it if they don't fit.
 {% endcomment %}
-<header class="site-header">
+<header class="site-header{% if page == "map" or page == "compare" %} site-header--one-row{% endif %}">
   {% if page == "map" or page == "compare" %}<h1 class="site-title">TaxiScope NYC</h1>{% else %}<a class="site-title home-link" href="{% url 'zones:map' %}">TaxiScope NYC</a>{% endif %}
   <nav class="site-nav" aria-label="Site">
     {% if page == "compare" %}<a id="back-to-map" href="{% url 'zones:map' %}">Back to map</a>{% else %}<a id="compare-link" href="{% url 'zones:compare' %}">Compare</a>{% endif %}

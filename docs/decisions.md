@@ -618,5 +618,15 @@ Found at the testing party (Team 3, confirmed on Production): the map and the in
 - **Two differences, kept on purpose:** on the map and Compare the title is the page's `<h1>` (these pages have no other heading); elsewhere it is a link to the map. Compare shows "Back to map" in place of "Compare" (US22: it opens the plain map). Pages pass `page="map"` or `page="compare"` to the include.
 - **Own email only:** the header shows the signed-in rider their own email on every page now, ride pages included, as the map always did (US11). It is never another rider's email, so the US30 rule (other riders see the display name only) is unchanged.
 - **Wrapping:** links never break inside ("Day plans"); when a line is full, whole links move to the next line, right-aligned. At desktop width everything fits on one line with an ordinary email.
-- **Phone width** is bug #153.
+- **Phone width:** see bug #153.
+
+## Our choices (header and long names at phone width, bug #153, 2026-12-06)
+
+Found at the testing party (Team 4, production, 390 x 844): on inner pages the header links ran off the screen ("My rides" and its badge cut off) and every inner page scrolled sideways; a 50-character name with no spaces ran out of its card on the saved routes, comparisons, plans and day plans lists, and on My routes pushed the zone line, date and links out too. CSS only (plus a class in the #125 header include); no model, migration, API or dependency change.
+- **Inner pages wrap:** at 600px and below the title has its own line and the links wrap under it, left-aligned (`site-header.css`). Links never break inside. Above 600px they stay right-aligned, through an auto margin on the first link rather than `justify-content: flex-end`, so links that don't fit overflow to the right where they can be reached.
+- **Map and Compare stay one row** (`site-header--one-row`, set by the include for `page="map"` and `page="compare"`): their panels are placed at fixed heights under the header (`top: 112px`, `150px` on phones), and US10/US11 decided the header stays one line so the map height doesn't change. When the links don't fit, they scroll sideways inside the header; the page itself doesn't.
+- **Long email:** shortened with "…" (at most 16em, 12em on phones); the full address is on My account. It never shrinks below that, so it can't disappear in a full row.
+- **Long names:** `.routes-page` (every page on `routes/base.html`: saved items, plans, day plans, fare reports, rides) uses `overflow-wrap: anywhere`, so a word longer than the card breaks inside it. Normal words still wrap at spaces. The map's selection card (`.zone-selection`, which shows saved route and comparison names) does the same. We wrap rather than cut with "…", so the whole name can still be read.
+- **Also fixed:** at phone width the map's and Compare's selection card ended 29px past the screen (50px from the left, plus a width of the screen minus 48px, plus padding), which also scrolled those pages sideways. Below 600px it is now `box-sizing: border-box` and 60px narrower than the screen.
+- **Not changed:** the 50-character name limit, and the plan detail page (already fine).
 

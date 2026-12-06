@@ -3,6 +3,7 @@
    the older `header { ... }` rules in map.css, routes.css and accounts.css. */
 .site-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.25rem 1rem;
@@ -25,9 +26,15 @@
 .site-nav {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
   align-items: center;
   gap: 0.25rem 0.9rem;
+  min-width: 0;
+}
+
+/* Right-aligned while the links fit. An auto margin (not justify-content: flex-end) so that, when they
+   don't fit, they overflow to the right, where they can be reached (bug #153). */
+.site-nav > :first-child {
+  margin-left: auto;
 }
 
 /* A link never breaks inside ("Day plans"); when the line is full, whole links move to the next line. */
@@ -75,3 +82,49 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Bug #153: a long email is shortened with "…" (the full address is on My account). */
+.site-nav .account-email {
+  display: inline-block;
+  flex-shrink: 0; /* otherwise a full row squeezes it to nothing, since its overflow is hidden */
+  max-width: 16em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+/* Bug #153, phone width: the title gets its own line and the links wrap under it, left-aligned. */
+@media (max-width: 600px) {
+  .site-nav {
+    flex-basis: 100%;
+  }
+
+  .site-nav > :first-child {
+    margin-left: 0;
+  }
+
+  .site-nav .account-email {
+    max-width: 12em;
+  }
+}
+
+/* Bug #153: the map and Compare place their panels at fixed heights under the header, so there the header
+   stays one row at every width (as US10/US11 decided). Links that don't fit scroll sideways inside the
+   header; the page itself never does. */
+.site-header--one-row {
+  flex-wrap: nowrap;
+}
+
+.site-header--one-row .site-nav {
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+@media (max-width: 600px) {
+  .site-header--one-row .site-nav {
+    flex-basis: auto;
+  }
+}
+
