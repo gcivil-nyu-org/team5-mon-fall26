@@ -6,12 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Account{% endblock %} · TaxiScope NYC</title>
   <link rel="stylesheet" href="{% static 'accounts/css/accounts.css' %}">
+  <link rel="stylesheet" href="{% static 'accounts/css/site-header.css' %}">
 </head>
 <body>
-  <header>
-    <a class="home-link" href="{% url 'zones:map' %}">TaxiScope NYC</a>
-    {% if user.is_active and user.is_staff %}<nav class="header-nav" aria-label="Staff">{% include "accounts/_admin_link.html" %}</nav>{% endif %}
-  </header>
+  {% include "accounts/_site_header.html" %}
   <main class="account-page">
     {% if messages %}
       <ul class="messages">

@@ -60,7 +60,8 @@ class ManageSavedRoutesTests(TestCase):
         self.assertContains(
             self.client.get(reverse("zones:map")), reverse("routes:my_routes")
         )
-        self.assertNotContains(
+        # Bug #125: the account pages have the same header, so they link to it too.
+        self.assertContains(
             self.client.get(reverse("accounts:account")), reverse("routes:my_routes")
         )
 

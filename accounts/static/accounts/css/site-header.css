@@ -1,0 +1,77 @@
+/* Bug #125: the one site header (accounts/templates/accounts/_site_header.html) on every page.
+   Loaded after each page's own stylesheet, and every rule is scoped to .site-header, so it wins over
+   the older `header { ... }` rules in map.css, routes.css and accounts.css. */
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.5rem 1rem;
+  background: #1f2a44;
+  color: #fff;
+  font: 14px/1.4 sans-serif;
+}
+
+.site-header .site-title {
+  margin: 0;
+  color: #fff;
+  font-size: 1.1rem;
+  font-weight: bold;
+  font-family: sans-serif;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.25rem 0.9rem;
+}
+
+/* A link never breaks inside ("Day plans"); when the line is full, whole links move to the next line. */
+.site-nav a,
+.site-nav .link-button {
+  color: #fff;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* US11 #40: "Sign out" is a POST form (CSRF), styled like the links. */
+.site-nav .signout-form {
+  margin: 0;
+}
+
+.site-nav .link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* US37 #99: unread messages and new interested riders on "My rides". */
+.site-nav .nav-badge {
+  display: inline-block;
+  min-width: 1.2em;
+  margin-left: 0.25rem;
+  padding: 0 0.35em;
+  border-radius: 999px;
+  background: #d93025;
+  color: #fff;
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.site-nav .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

@@ -389,9 +389,14 @@ class ComparisonLinksTests(ComparisonTestData):
         self.assertContains(page, 'id="my-comparisons"')
         self.assertContains(page, reverse("routes:my_comparisons"))
 
-    def test_map_page_does_not_link_to_my_comparisons(self):
+    def test_map_page_links_to_my_comparisons(self):
+        # Bug #125: the map now has the same header as every page.
         page = self.client.get(reverse("zones:map"))
-        self.assertNotContains(page, reverse("routes:my_comparisons"))
+        self.assertContains(
+            page,
+            f'<a href="{reverse("routes:my_comparisons")}">Comparisons</a>',
+            html=True,
+        )
 
     def test_signed_in_compare_card_has_a_hidden_save_row_with_csrf(self):
         page = self.client.get(reverse("zones:compare"))

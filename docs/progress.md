@@ -10,6 +10,14 @@ Entry format:
 - Next step, and anything that is blocked
 
 ## Current sprint
+
+### 2026-12-06 — fix-125-shared-header (bug #125, found at the testing party)
+**What changed:** one header for every page, `accounts/templates/accounts/_site_header.html` (styles: `accounts/static/accounts/css/site-header.css`), included by `zones/map.html`, `zones/compare.html`, `routes/base.html` and `accounts/base.html` in place of their four copies. Same links in the same order everywhere (Compare, Routes, Plans, Day plans, Comparisons, Fare reports, Shared rides, My rides, Admin for staff), then the own email and Sign out, or Sign in and Sign up. The old header rules in `map.css`, `routes.css` and `accounts.css` are removed. No model, migration, API or dependency change.
+- Docs: `decisions.md` (bug #125 section; the US22 "header in two templates" and US23 "Comparisons not in the map header" notes are marked as changed).
+
+**Tests:** new `accounts/tests/test_site_header.py` (same links on the map, Compare, saved-item, fare-report, ride and account pages, signed in and out; Sign out from an inner page; title and Compare / Back to map). Changed on purpose: the map now links to My comparisons (`test_saved_comparisons.py`), the account page links to My routes (`test_manage_saved_routes.py`), and the compare page's header class (`test_compare_page.py`). `manage.py test`: 1478 tests, OK (4 skipped); black, flake8 and the Node tests pass. Checked in Chrome at 1280 px: one line, no sideways scroll.
+
+**Next step:** PR into `develop` with "Closes #125"; teammate review. Merge before #130 (Person 1, `map.html`). Then #153 (phone width) on top of it.
 - Sprint goal: TBD (set by the Product Owner)
 - Milestone: TBD
 
