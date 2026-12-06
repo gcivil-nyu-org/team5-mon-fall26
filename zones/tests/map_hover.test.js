@@ -15,11 +15,18 @@ const FEATURES = [1, 2, 3].map(id => ({
 // A fake zone layer whose handlers run in the order they were added, like
 // Leaflet's. bindTooltip() adds Leaflet's own handlers: mouseover and click
 // open the name box, mouseout closes it, and opening fires "tooltipopen".
-function fakeZone(feature) {
+function fakeZone(feature, document) {
   const handlers = {};
+  const element = {}; // the zone's SVG path
   const zone = {
     feature,
     tooltipOpen: false,
+    getElement: () => element,
+    // Leaflet opens a zone's name box when its path gets keyboard focus.
+    focus() {
+      document.activeElement = element;
+      zone.openTooltip();
+    },
     on(events) {
       for (const [name, fn] of Object.entries(events)) (handlers[name] ||= []).push(fn);
       return zone;
@@ -73,14 +80,14 @@ async function setup() {
       }
       const layer = { addTo: () => layer, getBounds: () => null };
       for (const feature of data.features) {
-        const zone = fakeZone(feature);
+        const zone = fakeZone(feature, document);
         zones.push(zone);
         options.onEachFeature(feature, zone);
       }
       return layer;
     },
   };
-  const document = { getElementById: () => ({}), dispatchEvent() {} };
+  const document = { activeElement: null, getElementById: () => ({}), dispatchEvent() {} };
   const fetch = async () => ({ ok: true, json: async () => ({ day: 3, hour: 2, features: FEATURES }) });
   class CustomEvent {
     constructor(type, init) { this.type = type; this.detail = init.detail; }
@@ -154,5 +161,12 @@ test("a late mouseout from an old zone does not clear the current one", async ()
   zones[0].leave();
   assert.equal(outlines.length, 1);
   assert.equal(outlines[0].feature, zones[1].feature);
+  assert.deepEqual(openNames(zones), ["Zone 2"]);
+});
+
+// #130: keyboard users see a zone's name box while it has focus.
+test("a zone with keyboard focus keeps its name box", async () => {
+  const { zones } = await setup();
+  zones[1].focus();
   assert.deepEqual(openNames(zones), ["Zone 2"]);
 });

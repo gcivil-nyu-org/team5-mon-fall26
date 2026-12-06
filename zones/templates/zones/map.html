@@ -34,12 +34,21 @@
       <span id="pickup-zone" class="selection-name">Click a zone</span>
       <button id="clear-pickup" class="clear-btn" hidden aria-label="Clear pickup">&times;</button>
     </div>
+    {# #130: keyboard users choose zones here; a pick works like a map click. #}
+    <select id="pickup-choose" class="zone-choose" aria-label="Choose the pickup zone from a list">
+      <option value="">or choose pickup from list</option>
+      {% for zone in zone_choices %}<option value="{{ zone.zone_id }}">{{ zone.borough }}: {{ zone.name }}</option>{% endfor %}
+    </select>
     <div class="selection-row">
       <span class="selection-label dropoff-label">Dropoff:</span>
       <span id="dropoff-zone" class="selection-name">—</span>
       <button type="button" id="same-zone-trip" class="same-zone-btn" hidden>Trip within this zone</button>
       <button id="clear-dropoff" class="clear-btn" hidden aria-label="Clear dropoff">&times;</button>
     </div>
+    <select id="dropoff-choose" class="zone-choose" aria-label="Choose the dropoff zone from a list" disabled>
+      <option value="">or choose dropoff from list</option>
+      {% for zone in zone_choices %}<option value="{{ zone.zone_id }}">{{ zone.borough }}: {{ zone.name }}</option>{% endfor %}
+    </select>
     {# US20 #49: build a multi-stop day plan, one "+ Add stop" and map click at a time. #}
     <section id="day-plan-panel" class="day-plan-panel" hidden aria-label="Day plan">
       {% if user.is_authenticated %}
