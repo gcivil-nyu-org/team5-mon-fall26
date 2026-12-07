@@ -11,6 +11,13 @@ Entry format:
 
 ## Current sprint
 
+### 2026-12-06 — fix-140-rideshare-quote-check (bug #140, found at the testing party)
+**What changed:** the Uber/Lyft quote on a fare report is now checked like the taxi fare, against the route's usual Uber/Lyft fare at that day and hour (`rideshare_route_stats`). `reports/review.py`: `far_from_usual()` (names `taxi`, `rideshare` or both), `review_status()` built on it, `usual_rideshare_fare()`. `reports/forms.py` holds the report when either price is far; `reports/views.py` says which (`HELD_MESSAGES`). `reports/admin.py`: "Usual Uber/Lyft fare" next to the quote. Product Owner decision: check quotes. No model, migration, API or dependency change. Docs: `decisions.md` (bug #140 section).
+
+**Tests:** `RideshareQuoteReviewTests` in `reports/tests/test_fare_reports.py` (the 1/3 and 3x limits, compared with Uber/Lyft not taxi, no quote, too few trips, no row, both far, the three messages, held quote left out of the median, editing back and forth, the admin column). `manage.py test`: 1499 tests, OK (4 skipped), coverage 100%; black, flake8 and the Node tests pass.
+
+**Next step:** PR into `develop`; teammate review. Close #140 by hand after the merge.
+
 ### 2026-12-06 — fix-153-phone-header-long-names (bug #153, found at the testing party; built on fix-125)
 **What changed:** CSS only. `accounts/css/site-header.css`: at 600px and below the header wraps under the title on inner pages; on the map and Compare (`site-header--one-row`, set in `_site_header.html`) it stays one row and the links scroll sideways inside it; long emails end in "…". `routes/css/routes.css`: `.routes-page` breaks words longer than the card. `zones/css/map.css`: the selection card does the same, and at phone width it no longer ends 29px past the screen. No model, migration, API or dependency change.
 - Docs: `decisions.md` (bug #153 section).

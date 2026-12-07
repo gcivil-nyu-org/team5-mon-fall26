@@ -644,3 +644,13 @@ Found at the testing party (Team 3). Front end only; no model, migration, API or
 - **Now fills the form:** "Now" writes the New York day and time it used into Day and Start time, so the form matches the result and the plan a rider saves. Setting the fields from code fires no change or input event, so the result Now just loaded stays on screen.
 - **Any minute:** the Start time picker of "Cheapest in the next 3 hours" takes any minute (`step="60"`, was 15-minute steps). Otherwise the exact time Now fills in (e.g. 16:08) would make the form invalid, and "Find the cheapest hour" would do nothing. `/api/routes/cheapest` already accepted any HH:MM. The Arrive by picker keeps its 15-minute steps.
 
+## Our choices (Uber/Lyft quotes are checked too, bug #140, 2026-12-06)
+
+Found at the testing party (Team 1, production): a report with a normal taxi fare and a $450 Uber quote on a $15 trip was shown publicly and changed the median rideshare quote in Rider reports (US26). Only the taxi fare was checked. **Product Owner decision (2026-12-06): check the quote too.** This extends the US24 "Held for review" rule; no model, migration, API or dependency change.
+- **Same rule, the right history:** a quote below a third or above 3 times the route's usual **Uber/Lyft** fare at the ride's day and hour (New York time) holds the report, like the taxi fare against taxi trips. The usual fare is `fare_avg` from `rideshare_route_stats()` (US28's table, Uber and Lyft combined); a quote is never compared with taxi fares.
+- **Too few trips:** fewer than `MIN_TRIP_COUNT` Uber/Lyft trips at that hour, or no row, means nothing to compare with, so the quote doesn't hold the report (the taxi rule's US24 choice).
+- **One function:** `far_from_usual()` in `reports/review.py` names what is far (`taxi`, `rideshare`, both or none); `review_status()` uses it, and so does the form, on every save and edit.
+- **The message says which price:** "It is far from the usual fare for this trip" (taxi, unchanged), "The rideshare quote is far from the usual Uber/Lyft fare for this trip", or "The taxi fare and the rideshare quote are far from the usual fares for this trip", each followed by ", so it will be checked before other riders see it."
+- **Admin (US44):** a "Usual Uber/Lyft fare (that day and hour)" column and field next to the quote ("No quote" when there isn't one, "Not enough data" when there's no history), so staff can see why a report was held.
+- **Not changed:** reports already saved keep their status; the check runs again only when a report is edited.
+
