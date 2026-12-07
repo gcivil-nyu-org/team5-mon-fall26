@@ -189,7 +189,7 @@ class CheapestApiTests(TestCase):
         self.assertContains(page, 'id="cheapest-form"')
         self.assertContains(page, 'id="cheapest-now"')
         self.assertContains(
-            page, 'id="cheapest-start" name="start" type="time" step="900"'
+            page, 'id="cheapest-start" name="start" type="time" step="60"'
         )
         self.assertContains(page, "routes/js/cheapest.js")
         self.assertContains(

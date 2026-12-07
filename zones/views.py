@@ -40,6 +40,8 @@ def map_view(request, saved_route=None):
             # US29 #76: the surge legend states the rule's numbers.
             "surge_ratio": settings.SURGE_FARE_PER_MILE_RATIO,
             "min_trip_count": settings.MIN_TRIP_COUNT,
+            # #130: Pickup and Dropoff lists, so the map works without a mouse.
+            "zone_choices": zone_choices(),
         },
     )
 
@@ -94,12 +96,15 @@ def compare_view(request, saved_comparison=None):
             "start_b": start_b,
             "link_message": " ".join(messages),
             "saved_comparison": saved_comparison,
-            # "or choose from list": zones on the map, borough then name.
-            "zone_choices": Zone.objects.filter(zone_id__in=shape_zone_ids()).order_by(
-                "borough", "name"
-            ),
+            "zone_choices": zone_choices(),
         },
     )
+
+
+def zone_choices():
+    """Zones drawn on the map, borough then name, for the "choose from a
+    list" menus on the map (#130) and Compare (US22)."""
+    return Zone.objects.filter(zone_id__in=shape_zone_ids()).order_by("borough", "name")
 
 
 @lru_cache(maxsize=1)

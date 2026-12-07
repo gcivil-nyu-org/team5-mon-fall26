@@ -126,3 +126,34 @@ test("does nothing until both zones are selected", () => {
   ui.submit();
   assert.equal(urls.length, 0);
 });
+
+// #127: after Now, the form shows the day and time the result uses.
+test("Now fills Day and Start time with the time it used and keeps the result", async () => {
+  const urls = [];
+  const ui = setup(url => { urls.push(url); return response(MIDNIGHT); });
+  ui.emit("taxiscope:zones-selected", { pickup: 1, dropoff: 2 });
+  ui.elements["cheapest-day"].value = "4";
+  ui.elements["cheapest-start"].value = "22:00";
+  ui.elements["cheapest-now"].listeners.click();
+  await settle();
+  const sent = new URLSearchParams(urls[0].split("?")[1]);
+  assert.equal(ui.elements["cheapest-day"].value, sent.get("day"));
+  assert.equal(ui.elements["cheapest-start"].value, sent.get("start"));
+  assert.equal(ui.elements["cheapest-best"].hidden, false, "the result is not cleared");
+  assert.match(ui.elements["cheapest-status"].textContent, /^Starting now: /);
+  const result = ui.events.find(event => event.type === "taxiscope:plan-result");
+  assert.equal(String(result.detail.day), ui.elements["cheapest-day"].value);
+  assert.equal(result.detail.time, ui.elements["cheapest-start"].value);
+});
+
+test("after Now, Find the cheapest hour asks for the same time", async () => {
+  const urls = [];
+  const ui = setup(url => { urls.push(url); return response(MIDNIGHT); });
+  ui.emit("taxiscope:zones-selected", { pickup: 1, dropoff: 2 });
+  ui.elements["cheapest-now"].listeners.click();
+  await settle();
+  ui.submit();
+  await settle();
+  assert.equal(urls.length, 2);
+  assert.equal(urls[1], urls[0]);
+});

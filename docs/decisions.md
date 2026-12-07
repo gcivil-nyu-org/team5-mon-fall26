@@ -630,6 +630,20 @@ Found at the testing party (Team 4, production, 390 x 844): on inner pages the h
 - **Also fixed:** at phone width the map's and Compare's selection card ended 29px past the screen (50px from the left, plus a width of the screen minus 48px, plus padding), which also scrolled those pages sideways. Below 600px it is now `box-sizing: border-box` and 60px narrower than the screen.
 - **Not changed:** the 50-character name limit, and the plan detail page (already fine).
 
+## Our choices (keyboard users can't select a zone, bug #130, 2026-12-06)
+
+Found at the testing party (Team 2, Chrome). Front end plus one view helper; no model, migration, API or dependency change.
+- **Two ways, both kept:** Pickup and Dropoff "choose from list" menus in the selection card (the main fix, as on Compare), and Enter or Space on a zone that has keyboard focus works like a click (Chrome already lets Tab reach the zone shapes, which is what the report tried). The key handler goes through `clickZone()`, so while a day plan waits for a stop, Enter adds that stop.
+- **Lists:** "or choose pickup from list" sets the pickup and keeps the dropoff; "or choose dropoff from list" sets the dropoff and is disabled until there is a pickup, like the map. Both reset after a pick, as on Compare, and reuse `selectRoute()`. Labels are "Borough: Name", the same as Compare.
+- **One list of zones:** `zone_choices()` in `zones/views.py` now feeds both the map and Compare, so #126 (repeated names in zone lists) changes one place.
+- **Name box on focus:** the #143 guard closed every name box Leaflet opened for a zone that wasn't hovered, which also closed the box Leaflet opens when a zone gets keyboard focus. The guard now also keeps the box of the zone that has focus (Leaflet closes it on blur).
+
+## Our choices ("Now" leaves the old day and time in the form, bug #127, 2026-12-06)
+
+Found at the testing party (Team 3). Front end only; no model, migration, API or dependency change.
+- **Now fills the form:** "Now" writes the New York day and time it used into Day and Start time, so the form matches the result and the plan a rider saves. Setting the fields from code fires no change or input event, so the result Now just loaded stays on screen.
+- **Any minute:** the Start time picker of "Cheapest in the next 3 hours" takes any minute (`step="60"`, was 15-minute steps). Otherwise the exact time Now fills in (e.g. 16:08) would make the form invalid, and "Find the cheapest hour" would do nothing. `/api/routes/cheapest` already accepted any HH:MM. The Arrive by picker keeps its 15-minute steps.
+
 ## Our choices (dates around midnight and the clock change, bug #149, 2026-12-06)
 
 Found at the testing party (Team 4, production). Parts (b) and (c) are PR #165; part (a) is a second PR stacked on it. No model, migration, API or dependency change.

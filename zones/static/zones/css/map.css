@@ -59,6 +59,13 @@ html, body {
   margin-bottom: 0.35rem;
 }
 
+/* #130: the "choose from list" menus under Pickup and Dropoff, as on Compare. */
+.zone-choose {
+  width: 100%;
+  margin: 0 0 0.45rem;
+  font: 13px sans-serif;
+}
+
 .selection-label {
   font-weight: 600;
   white-space: nowrap;
