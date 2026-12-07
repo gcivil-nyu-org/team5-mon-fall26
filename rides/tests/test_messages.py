@@ -316,6 +316,20 @@ class ReadOnlyTests(MessageTestData):
         self.rider_interest.save()
         self.assert_read_only(messaging.DECLINED)
 
+    def test_read_only_empty_conversation_hides_say_hello(self):
+        self.assertContains(self.client.get(self.url()), "Say hello")
+        self.rider_interest.status = RideInterest.DECLINED
+        self.rider_interest.save()
+        declined_page = self.client.get(self.url())
+        self.assertNotContains(declined_page, "Say hello")
+        self.assertContains(declined_page, messaging.DECLINED)
+
+        other_post = self.post(departure=at(TOMORROW, 11), status=RidePost.DELETED)
+        self.interest(other_post)
+        deleted_page = self.client.get(self.url(post=other_post))
+        self.assertNotContains(deleted_page, "Say hello")
+        self.assertContains(deleted_page, messaging.DELETED)
+
     def test_withdrawn_rider_keeps_earlier_messages_read_only(self):
         self.message(self.owner, self.rider, "earlier message")
         self.rider_interest.delete()

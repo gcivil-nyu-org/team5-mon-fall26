@@ -156,6 +156,7 @@ test("a conversation that becomes read-only hides the form and stops checking", 
   const ui = setup();
   ui.respond({ messages: [], read_only: "This conversation is read-only." });
   await ui.tick();
+  assert.equal(ui.empty.hidden, true);
   assert.equal(ui.form.hidden, true);
   assert.equal(ui.notice.hidden, false);
   assert.equal(ui.notice.textContent, "This conversation is read-only.");

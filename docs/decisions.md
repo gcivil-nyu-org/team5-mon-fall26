@@ -669,4 +669,9 @@ Found at the testing party (Team 4, production). Parts (b) and (c) are PR #165; 
   - **Clocks go back** (first Sunday of November): 1:00–1:59 AM happens twice. We take the **first** one (daylight time), the one a rider most likely means by "1:30 AM". The second 1:00–1:59 AM can't be entered; a report an hour off doesn't change the hour's statistics much, and asking every rider which 1:30 they meant would be confusing.
   - **Clocks go forward** (second Sunday of March): 2:00–2:59 AM doesn't exist. The form says so in plain words: "That time doesn't exist in New York: the clocks jump from 2:00 to 3:00 AM that night. Choose a time before 2:00 AM or from 3:00 AM."
   - The field returns the time in UTC, because Python never treats an ambiguous New York time as equal to or ordered against a time in another zone, which would break the 30-day and "not in the future" checks.
+## Our choices (ride-sharing state after withdraw, decline or delete, bug #151, 2026-12-06)
+
+Found at the testing party (Team 4, production): two state-display bugs on My rides (US37) and Conversation (US36). No model, migration, API or dependency change.
+- **Withdrawn rider on a closed ride (`rides/my_rides.py`):** in `asked_status`, `interest is None` (`Withdrawn`) is checked before `RidePost.CLOSED` (while `DELETED` and `REMOVED` still take precedence). A rider who withdrew before the owner closed the post sees "Withdrawn" with no link to `/rides/<id>/` (which 404s for them), keeping only the Messages link.
+- **Read-only empty conversations (`rides/templates/rides/conversation.html`, `rides/static/rides/js/conversation.js`):** `#conversation-empty` ("No messages yet. Say hello and agree where to meet.") is omitted when `read_only` is set on render, and hidden by `becomeReadOnly()` if a conversation becomes read-only while open.
 
