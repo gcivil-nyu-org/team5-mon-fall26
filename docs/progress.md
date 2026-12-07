@@ -92,6 +92,18 @@ Entry format:
 **Tests:** 10 of the 12 new tests fail before the fix (the "one over" cases already passed). 1464 Django tests OK (4 skipped), coverage 100%, 198 Node tests OK, black and flake8 pass.
 
 **Next step:** PR into `develop` with "Closes #152"; teammate review. After merge, repeat the issue's steps on Integration.
+### 2026-12-07 — fix-135-full-posts-count (bug #135, found at the testing party)
+**What changed:**
+- `rides/forms.py`: `open_posts()` counts the owner's open **and full** posts that haven't departed (`COUNTED_TOWARDS_LIMIT`), so a full post that reopens can't take an owner past 3 open. The limit message now says "(open or full)" and mentions closing or deleting.
+- Tests: new `rides/tests/test_post_limit.py` (the issue's steps end to end, full posts count, departed/closed/deleted/removed don't, a full post departing or being closed frees its place, the locked recount, a rider withdrawing from a full post); one test in `test_post_ride.py` now uses an expired full post (full posts used to be excluded).
+- Docs: `decisions.md` (bug #135 section, notes on the US31 decisions).
+
+**Decisions made (also in `decisions.md`):** chosen by Shyam, PO to confirm: full posts count towards the limit of 3.
+
+**Tests:** 7 of the 8 new tests fail before the fix (the "don't count" edge case passes both ways). 1536 Django tests OK (4 skipped), coverage 100%, 207 Node tests OK, black and flake8 pass.
+
+**Next step:** PO to confirm. PR into `develop` with "Closes #135"; may need a rebase after #150's PR (#171), which also changes `rides/forms.py`.
+
 ### 2026-12-04 — fix-141-reserved-display-names, review change (bug #141, PR #159)
 **What changed:** `is_reserved` no longer joins any neighbouring words, which refused "Mo D". Only a run of single letters is joined ("A.D.M.I.N", "A D M I N" are still refused); the site's name is still refused across words ("Taxi Scope"). New tests: short two-word names ("Mo D", "Ad Min", "Sup Port", "Sys Tem") and single letters next to a longer word ("A Dmin") are allowed; more single-letter cases are refused ("A D M I N", "Team M.O.D", "S.T.A.F.F.S"). `decisions.md` bug #141 section updated (the "Mo D" known edge is gone).
 
