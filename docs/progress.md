@@ -41,6 +41,32 @@ Entry format:
 
 ## Log
 
+### 2026-12-06 — fix-127-now-fills-form (bug #127, found at the testing party)
+**What changed:**
+- `routes/static/routes/js/cheapest.js`: "Now" fills Day and Start time with the New York day and time it uses.
+- `zones/templates/zones/map.html`: the cheapest-hour Start time takes any minute (`step="60"`); `routes/views.py` docstring updated.
+- Docs: `decisions.md` (bug #127 section).
+
+**Decisions made (also in `decisions.md`):** fill the form rather than clear the result; any minute only for the cheapest-hour picker.
+
+**Tests:** 2 new tests in `zones/tests/cheapest.test.js` (Now fills the form and keeps the result; Find after Now asks for the same time), both failing on develop; `routes/tests/test_cheapest.py` checks `step="60"`. Checked in Chrome: Friday 22:00 → Now shows today and the current New York time, the form is valid, and Find sends the same request.
+
+**Next step:** PR into `develop` with "Fixes #127", built on #130 (merge #130 first).
+
+### 2026-12-06 — fix-130-keyboard-zone-select (bug #130, found at the testing party)
+**What changed:**
+- `zones/templates/zones/map.html`, `zones/static/zones/css/map.css`: "or choose pickup from list" and "or choose dropoff from list" menus under the Pickup and Dropoff rows (`#pickup-choose`, `#dropoff-choose`, class `zone-choose`).
+- `zones/views.py`: `zone_choices()` (zones on the map, borough then name) used by the map and Compare views.
+- `zones/static/zones/js/filters.js`: the menus select zones through `selectRoute()` and reset; the dropoff menu is disabled without a pickup; Enter or Space on a focused zone calls `clickZone()`.
+- `zones/static/zones/js/map.js`: the #143 name-box guard keeps the box of the zone with keyboard focus.
+- Docs: `decisions.md` (bug #130 section).
+
+**Decisions made (also in `decisions.md`):** lists and keys, not one of them; one shared zone list for the map and Compare.
+
+**Tests:** new `KeyboardZoneListTests` in `zones/tests/test_zone_selection.py`; 6 new tests in `zones/tests/select_route.test.js` (lists, Enter/Space, other keys, a day plan stop); 1 new test in `zones/tests/map_hover.test.js` (focus keeps the name box). The new tests fail on develop. 1485 Django tests OK (4 skipped), coverage 100%, 205 Node tests OK, black and flake8 pass. Checked in Chrome: Tab reaches a zone and shows its name box, Enter sets the pickup, Space the dropoff, both lists work, mouse hover and click unchanged.
+
+**Next step:** PR into `develop` with "Fixes #130". When #126 lands, its label helper goes into `zone_choices()` / the two templates. Then #127.
+
 ### 2026-12-04 — fix-152-line-break-length (bug #152, found at the testing party)
 **What changed:**
 - `rides/forms.py`: new `MultilineField` (a `CharField` that turns `\r\n` and `\r` into `\n` before the length check). Used by the ride note (post and edit), the message and the content report note. Limits and messages unchanged.

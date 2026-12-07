@@ -21,7 +21,7 @@ function setup() {
   const ids = [
     "day-filter", "hour-filter", "hour-value", "filter-status",
     "pickup-zone", "dropoff-zone", "clear-pickup", "clear-dropoff",
-    "clear-selection", "same-zone-trip", "summary-panel",
+    "clear-selection", "same-zone-trip", "pickup-choose", "dropoff-choose", "summary-panel",
     "summary-toggle", "summary-route", "summary-time", "fare-range",
     "trip-duration", "best-row", "worst-row", "best-fare",
     "best-duration", "worst-fare", "worst-duration", "windows-status",
@@ -235,4 +235,76 @@ test("after picking ends, map clicks select zones as before", () => {
   ui.zones[161].listeners.click();
   assert.deepEqual(ui.sent("taxiscope:stop-picked"), []);
   assert.deepEqual({ ...ui.selections().at(-1).detail }, { pickup: 161, dropoff: null });
+});
+
+// #130: keyboard users pick zones from the Pickup and Dropoff lists, or press
+// Enter or Space on a zone that has focus.
+function choose(ui, id, value) {
+  ui.elements[id].value = String(value);
+  ui.elements[id].listeners.change();
+}
+
+function key(ui, zoneId, name) {
+  const event = { originalEvent: { key: name, prevented: false, preventDefault() { this.prevented = true; } } };
+  ui.zones[zoneId].listeners.keydown(event);
+  return event.originalEvent;
+}
+
+test("the pickup list sets the pickup, keeps the dropoff and resets", () => {
+  const ui = setup();
+  choose(ui, "pickup-choose", 161);
+  assert.deepEqual({ ...ui.selections().at(-1).detail }, { pickup: 161, dropoff: null });
+  assert.equal(ui.elements["pickup-zone"].textContent, "Midtown Center (Manhattan)");
+  assert.equal(ui.elements["pickup-choose"].value, "");
+  choose(ui, "dropoff-choose", 132);
+  choose(ui, "pickup-choose", 164);
+  assert.deepEqual({ ...ui.selections().at(-1).detail }, { pickup: 164, dropoff: 132 });
+  assert.deepEqual(ui.errors, []);
+});
+
+test("the dropoff list needs a pickup first", () => {
+  const ui = setup();
+  ui.zones[161].listeners.click();
+  ui.zones[161].listeners.click(); // clicking the pickup again clears it
+  assert.equal(ui.elements["dropoff-choose"].disabled, true);
+  const count = ui.selections().length;
+  choose(ui, "dropoff-choose", 132);
+  assert.equal(ui.selections().length, count, "no pickup, so nothing changes");
+  choose(ui, "pickup-choose", 161);
+  assert.equal(ui.elements["dropoff-choose"].disabled, false);
+  choose(ui, "dropoff-choose", 132);
+  assert.deepEqual({ ...ui.selections().at(-1).detail }, { pickup: 161, dropoff: 132 });
+  assert.equal(ui.elements["dropoff-zone"].textContent, "JFK Airport (Manhattan)");
+  assert.equal(ui.elements["dropoff-choose"].value, "");
+});
+
+test("the empty first option of a list changes nothing", () => {
+  const ui = setup();
+  choose(ui, "pickup-choose", "");
+  assert.equal(ui.selections().length, 0);
+});
+
+test("Enter on a focused zone sets the pickup, Space sets the dropoff", () => {
+  const ui = setup();
+  const enter = key(ui, 161, "Enter");
+  assert.equal(ui.elements["pickup-zone"].textContent, "Midtown Center (Manhattan)");
+  assert.equal(enter.prevented, true);
+  const space = key(ui, 132, " ");
+  assert.deepEqual({ ...ui.selections().at(-1).detail }, { pickup: 161, dropoff: 132 });
+  assert.equal(space.prevented, true, "Space does not scroll the page");
+});
+
+test("other keys on a zone do nothing", () => {
+  const ui = setup();
+  const tab = key(ui, 161, "Tab");
+  assert.equal(ui.selections().length, 0);
+  assert.equal(tab.prevented, false);
+});
+
+test("Enter while a day plan waits for a stop adds the stop", () => {
+  const ui = setup();
+  ui.send("taxiscope:stop-picking", { active: true });
+  key(ui, 164, "Enter");
+  assert.deepEqual(ui.sent("taxiscope:stop-picked"), [{ zone: 164 }]);
+  assert.equal(ui.selections().length, 0);
 });

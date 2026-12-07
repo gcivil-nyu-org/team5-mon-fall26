@@ -18,7 +18,7 @@ function setup(savedPickup, savedDropoff) {
   const ids = [
     "day-filter", "hour-filter", "hour-value", "filter-status",
     "pickup-zone", "dropoff-zone", "clear-pickup", "clear-dropoff",
-    "clear-selection", "same-zone-trip", "summary-panel",
+    "clear-selection", "same-zone-trip", "pickup-choose", "dropoff-choose", "summary-panel",
     "summary-toggle", "summary-route", "summary-time", "fare-range",
     "trip-duration", "best-row", "worst-row", "best-fare",
     "best-duration", "worst-fare", "worst-duration", "windows-status",
