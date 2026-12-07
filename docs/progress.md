@@ -11,6 +11,13 @@ Entry format:
 
 ## Current sprint
 
+### 2026-12-06 — fix-149a-dst-fare-report, part (a) (bug #149; stacked on fix-149-midnight-dst, PR #165)
+**What changed:** `NycDateTimeField.to_python` (`reports/forms.py`) reads the typed time as New York time itself: on the night the clocks go back, 1:00–1:59 AM is the first (daylight-time) one; on the night they go forward, 2:00–2:59 AM is refused with a plain message (`TIME_SKIPPED`). Returned in UTC. The field is shared with ride posts (`rides/forms.py`), so their departure time gets the same fix. No model, migration, API or dependency change. Docs: `decisions.md` (bug #149 section).
+
+**Tests:** `ClockChangeTests` in `reports/tests/test_fare_reports.py` (an ordinary evening time, the repeated 1:30 AM, 2:30 AM after the repeat, the skipped 2:30 AM and its message, empty and bad values, a report for 1:30 AM on Nov 1 saves). `manage.py test`: 1497 tests, OK (4 skipped); black, flake8 and the Node tests pass.
+
+**Next step:** PR into `fix-149-midnight-dst` (GitHub moves it to `develop` when #165 is merged), with "Closes #149" noted for a manual close. Then #140 (Product Owner decision first).
+
 ### 2026-12-06 — fix-149-midnight-dst, parts (b) and (c) (bug #149, found at the testing party)
 **What changed:**
 - (c) My routes and My comparisons show the "Saved" date in New York time (`|timezone:"America/New_York"`), so a save at 9:41 PM no longer shows tomorrow's date.

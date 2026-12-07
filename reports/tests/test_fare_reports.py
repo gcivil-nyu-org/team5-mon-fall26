@@ -2,11 +2,13 @@
 
 import re
 from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
 from decimal import Decimal
 from unittest.mock import patch
 
 from django.contrib import admin
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import Client, TestCase
 from django.urls import reverse
@@ -503,3 +505,61 @@ class ClockTests(FareReportTestData):
         with patch("reports.forms.timezone.now", return_value=later):
             form = report_forms.FareReportForm(self.user, self.data)
             self.assertEqual(form.now, later)
+
+
+class ClockChangeTests(FareReportTestData):
+    """#149 (a): times on the nights the New York clocks change."""
+
+    def clean(self, value):
+        return report_forms.NycDateTimeField().clean(value)
+
+    def test_an_ordinary_evening_time_is_new_york_time(self):
+        self.assertEqual(
+            self.clean("2026-11-20T21:41"),
+            datetime(2026, 11, 21, 2, 41, tzinfo=dt_timezone.utc),
+        )
+
+    def test_a_repeated_time_is_the_first_one(self):
+        # 1:00-1:59 AM happens twice on Nov 1 2026: first in EDT (UTC-4).
+        self.assertEqual(
+            self.clean("2026-11-01T01:30"),
+            datetime(2026, 11, 1, 5, 30, tzinfo=dt_timezone.utc),
+        )
+
+    def test_the_hour_after_the_repeat_is_standard_time(self):
+        self.assertEqual(
+            self.clean("2026-11-01T02:30"),
+            datetime(2026, 11, 1, 7, 30, tzinfo=dt_timezone.utc),
+        )
+
+    def test_a_skipped_time_is_refused_in_plain_words(self):
+        # On Mar 14 2027 the clocks jump from 2:00 to 3:00 AM.
+        with self.assertRaises(ValidationError) as caught:
+            self.clean("2027-03-14T02:30")
+        self.assertEqual(caught.exception.messages, [report_forms.TIME_SKIPPED])
+        self.assertEqual(
+            self.clean("2027-03-14T03:00"),
+            datetime(2027, 3, 14, 7, 0, tzinfo=dt_timezone.utc),
+        )
+
+    def test_empty_and_bad_values_are_still_refused(self):
+        self.assertIsNone(report_forms.NycDateTimeField(required=False).clean(""))
+        with self.assertRaises(ValidationError):
+            self.clean("yesterday")
+
+    def test_a_report_for_1_30_am_on_the_clock_change_night_saves(self):
+        data = {**self.data, "ride_at": "2026-11-01T01:30"}
+        now = datetime(2026, 11, 2, 12, 0, tzinfo=NYC_TZ)
+        form = report_forms.FareReportForm(self.user, data, now=now)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(
+            form.cleaned_data["ride_at"],
+            datetime(2026, 11, 1, 5, 30, tzinfo=dt_timezone.utc),
+        )
+
+    def test_the_form_shows_the_skipped_time_message(self):
+        data = {**self.data, "ride_at": "2027-03-14T02:30"}
+        now = datetime(2027, 3, 15, 12, 0, tzinfo=NYC_TZ)
+        form = report_forms.FareReportForm(self.user, data, now=now)
+        self.assertEqual(form.errors["ride_at"], [report_forms.TIME_SKIPPED])
+        self.assertNotIn("couldn", str(form.errors))
