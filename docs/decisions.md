@@ -630,3 +630,10 @@ Found at the testing party (Team 4, production, 390 x 844): on inner pages the h
 - **Also fixed:** at phone width the map's and Compare's selection card ended 29px past the screen (50px from the left, plus a width of the screen minus 48px, plus padding), which also scrolled those pages sideways. Below 600px it is now `box-sizing: border-box` and 60px narrower than the screen.
 - **Not changed:** the 50-character name limit, and the plan detail page (already fine).
 
+## Our choices (dates around midnight, bug #149 parts b and c, 2026-12-06)
+
+Found at the testing party (Team 4, production). Part (a), the fare report for 1:30 AM on the night the clocks go back, is not done yet: it waits for #126 (same file, `reports/forms.py`). No model, migration, API or dependency change.
+- **(c) "Saved" dates are New York dates** on My routes and My comparisons, like the rest of the app (fare reports, rides). The database still stores UTC.
+- **(b) A day-plan trip after midnight uses the next day's numbers.** The rule is the one the calendar file already used (US21 part 2): a leave time earlier than or the same as the previous trip's is the next day, and the trips after it follow. `leg_day_offsets()` in `routes/planning.py` is now the one place for it, used by the statistics, the page and the calendar file, so they can't disagree. Sunday after midnight is Monday.
+- **The out-of-order warning stays** (US20: the rider may have meant it, or made a typo), and now says how the trip is counted: "… is before Midtown East (22:00). It is counted as the next day." The trip's heading also says "(next day, Saturday)", and its Best and Worst lines name that day.
+

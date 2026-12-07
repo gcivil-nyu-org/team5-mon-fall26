@@ -11,6 +11,16 @@ Entry format:
 
 ## Current sprint
 
+### 2026-12-06 — fix-149-midnight-dst, parts (b) and (c) (bug #149, found at the testing party)
+**What changed:**
+- (c) My routes and My comparisons show the "Saved" date in New York time (`|timezone:"America/New_York"`), so a save at 9:41 PM no longer shows tomorrow's date.
+- (b) A day-plan trip whose leave time is earlier than (or the same as) the one before it is the next day, and now uses that day's numbers. `routes/planning.py` gains `leg_day_offsets()`; `day_plan_legs()` uses it for `route_stats` and `route_windows` and adds `day_offset`, `day` and `day_name` to each leg, and `day_plan_calendar()` dates the events from the same offsets. The page shows "(next day, Saturday)" on such a trip, and its Best and Worst lines name its own day. The out-of-order warning stays, and now ends "It is counted as the next day."
+- No model, migration, API or dependency change. Docs: `decisions.md` (bug #149 section).
+
+**Tests:** `AfterMidnightLegTests` in `routes/tests/test_day_plans.py` (each leg's day, next-day stats and windows, Sunday to Monday, the page text, the calendar description); one "Saved" date test each in `test_manage_saved_routes.py` and `test_saved_comparisons.py`. `manage.py test`: 1490 tests, OK (4 skipped); black, flake8 and the Node tests pass.
+
+**Next step:** part (a), the 1:30 AM fare report on the clock-change night, after #126 is merged (both change `reports/forms.py`). Then #140 (Product Owner decision first).
+
 ### 2026-12-06 — fix-153-phone-header-long-names (bug #153, found at the testing party; built on fix-125)
 **What changed:** CSS only. `accounts/css/site-header.css`: at 600px and below the header wraps under the title on inner pages; on the map and Compare (`site-header--one-row`, set in `_site_header.html`) it stays one row and the links scroll sideways inside it; long emails end in "…". `routes/css/routes.css`: `.routes-page` breaks words longer than the card. `zones/css/map.css`: the selection card does the same, and at phone width it no longer ends 29px past the screen. No model, migration, API or dependency change.
 - Docs: `decisions.md` (bug #153 section).
