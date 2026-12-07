@@ -11,6 +11,13 @@ Entry format:
 
 ## Current sprint
 
+### 2026-12-06 — fix-140-rideshare-quote-check (bug #140, found at the testing party)
+**What changed:** the Uber/Lyft quote on a fare report is now checked like the taxi fare, against the route's usual Uber/Lyft fare at that day and hour (`rideshare_route_stats`). `reports/review.py`: `far_from_usual()` (names `taxi`, `rideshare` or both), `review_status()` built on it, `usual_rideshare_fare()`. `reports/forms.py` holds the report when either price is far; `reports/views.py` says which (`HELD_MESSAGES`). `reports/admin.py`: "Usual Uber/Lyft fare" next to the quote. Product Owner decision: check quotes. No model, migration, API or dependency change. Docs: `decisions.md` (bug #140 section).
+
+**Tests:** `RideshareQuoteReviewTests` in `reports/tests/test_fare_reports.py` (the 1/3 and 3x limits, compared with Uber/Lyft not taxi, no quote, too few trips, no row, both far, the three messages, held quote left out of the median, editing back and forth, the admin column). `manage.py test`: 1499 tests, OK (4 skipped), coverage 100%; black, flake8 and the Node tests pass.
+
+**Next step:** PR into `develop`; teammate review. Close #140 by hand after the merge.
+
 ### 2026-12-06 — fix-149a-dst-fare-report, part (a) (bug #149; stacked on fix-149-midnight-dst, PR #165)
 **What changed:** `NycDateTimeField.to_python` (`reports/forms.py`) reads the typed time as New York time itself: on the night the clocks go back, 1:00–1:59 AM is the first (daylight-time) one; on the night they go forward, 2:00–2:59 AM is refused with a plain message (`TIME_SKIPPED`). Returned in UTC. The field is shared with ride posts (`rides/forms.py`), so their departure time gets the same fix. No model, migration, API or dependency change. Docs: `decisions.md` (bug #149 section).
 

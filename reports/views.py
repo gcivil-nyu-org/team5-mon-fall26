@@ -17,6 +17,7 @@ from zones.views import MAX_ZONE_ID, NYC_TZ, _parse_int
 
 from .forms import FareReportForm
 from .models import FareReport
+from .review import RIDESHARE, TAXI
 
 SAVED = "Thanks! Your fare report was saved."
 UPDATED = "Fare report updated."
@@ -25,10 +26,24 @@ REMOVED_NOT_EDITABLE = (
     "This report was removed by a moderator, so it can't be edited. You can "
     "delete it."
 )
-HELD = (
-    " It is far from the usual fare for this trip, so it will be checked "
-    "before other riders see it."
-)
+# #140: which price was far from usual, as far_from_usual() names them.
+_CHECKED = ", so it will be checked before other riders see it."
+HELD_MESSAGES = {
+    (TAXI,): " It is far from the usual fare for this trip" + _CHECKED,
+    (RIDESHARE,): (
+        " The rideshare quote is far from the usual Uber/Lyft fare for this trip"
+        + _CHECKED
+    ),
+    (TAXI, RIDESHARE): (
+        " The taxi fare and the rideshare quote are far from the usual fares "
+        "for this trip" + _CHECKED
+    ),
+}
+
+
+def _saved_message(start, form):
+    """SAVED or UPDATED, plus why the report is held, if it is."""
+    return start + HELD_MESSAGES.get(tuple(form.far_from_usual), "")
 
 
 def _money_median(amounts):
@@ -109,9 +124,8 @@ def report_fare(request):
 
     if request.method == "POST":
         form = FareReportForm(request.user, request.POST)
-        if form.is_valid() and (report := form.save()) is not None:
-            message = SAVED + (HELD if report.status == FareReport.HELD else "")
-            messages.success(request, message)
+        if form.is_valid() and form.save() is not None:
+            messages.success(request, _saved_message(SAVED, form))
             return redirect(request.get_full_path())
     else:
         now = timezone.now().replace(second=0, microsecond=0)
@@ -167,8 +181,7 @@ def edit_report(request, report_id):
         and form.is_valid()
         and (report := form.save()) is not None
     ):
-        message = UPDATED + (HELD if report.status == FareReport.HELD else "")
-        messages.success(request, message)
+        messages.success(request, _saved_message(UPDATED, form))
         return redirect("reports:my_reports")
     return render(request, "reports/edit_report.html", {"report": report, "form": form})
 

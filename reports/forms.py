@@ -10,7 +10,7 @@ from zones.models import Zone
 from zones.views import NYC_TZ, shape_zone_ids
 
 from .models import MAX_FARE, FareReport
-from .review import DAILY_LIMIT, MAX_AGE, reports_today, review_status
+from .review import DAILY_LIMIT, MAX_AGE, far_from_usual, reports_today
 
 FARE_NOT_POSITIVE = "Enter a taxi fare above $0."
 FARE_TOO_HIGH = "Enter a taxi fare of $500 or less."
@@ -177,11 +177,17 @@ class FareReportForm(forms.ModelForm):
                     self.add_error(None, "This report was removed by a moderator.")
                     return None
             report.user = self.user
-            report.status = review_status(
+            # #140: the Uber/Lyft quote is checked too; the view says which
+            # price looked wrong.
+            self.far_from_usual = far_from_usual(
                 report.pickup_zone_id,
                 report.dropoff_zone_id,
                 report.ride_at,
                 report.taxi_fare,
+                report.rideshare_quote,
+            )
+            report.status = (
+                FareReport.HELD if self.far_from_usual else FareReport.VISIBLE
             )
             if report.pk is None:
                 report.save()
