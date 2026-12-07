@@ -1,6 +1,8 @@
 """US33 #95: show or withdraw interest in a shared ride."""
 
 from django.db import IntegrityError, transaction
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -163,8 +165,19 @@ def withdraw_interest(rider, post_id):
         was_accepted = rider_interest.status == RideInterest.ACCEPTED
         rider_interest.delete()
         if was_accepted:
-            _sync_post_capacity(post)
+            post.refresh_from_db(fields=["status"])
     return post, WITHDRAWN
+
+
+@receiver(post_delete, sender=RideInterest)
+def _recheck_post_capacity_on_interest_delete(sender, instance, **kwargs):
+    """Recheck seat capacity when an accepted interest is deleted (including
+    when the rider's account is deleted via CASCADE)."""
+    if instance.status != RideInterest.ACCEPTED:
+        return
+    post = RidePost.objects.select_for_update().filter(pk=instance.post_id).first()
+    if post is not None:
+        _sync_post_capacity(post)
 
 
 def interests_of(rider, post_ids):
