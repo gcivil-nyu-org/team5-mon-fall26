@@ -126,17 +126,17 @@ class AskedRide:
 
 
 def asked_status(post, interest):
-    """Pending, Accepted or Declined; Closed or Deleted once the owner has
-    closed or deleted the post; Withdrawn if the rider took their interest
-    back but the two have messages."""
+    """Pending, Accepted or Declined; Deleted or Removed if the post is gone;
+    Withdrawn if the rider took their interest back (even if closed later);
+    otherwise Closed once the owner closed the post."""
     if post.status == RidePost.DELETED:
         return "Deleted"
     if post.status == RidePost.REMOVED:
         return "Removed by a moderator"
-    if post.status == RidePost.CLOSED:
-        return "Closed"
     if interest is None:
         return WITHDRAWN
+    if post.status == RidePost.CLOSED:
+        return "Closed"
     return interest.get_status_display()
 
 

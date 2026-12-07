@@ -630,12 +630,17 @@ Found at the testing party (Team 4, production, 390 x 844): on inner pages the h
 - **Also fixed:** at phone width the map's and Compare's selection card ended 29px past the screen (50px from the left, plus a width of the screen minus 48px, plus padding), which also scrolled those pages sideways. Below 600px it is now `box-sizing: border-box` and 60px narrower than the screen.
 - **Not changed:** the 50-character name limit, and the plan detail page (already fine).
 
+## Our choices (zone ID on repeated names in dropdowns, bug #126, 2026-12-06)
+
+Found at the testing party (Team 3): "Corona" appeared twice and "Governor's Island/Ellis Island/Liberty Island" appeared three times in zone dropdowns with no way to tell them apart. Shared helper in `zones/views.py`; no model, migration, API or dependency change.
+- **Shared helper:** `map_zones`, `zone_choice_labels`, `map_zone_choices` and `configure_zone_fields` in `zones/views.py` supply the map zones (`1..263`, ordered by borough, name, then `zone_id`) and compute labels dynamically from the current `Zone` rows. Used by the map and Compare (`zones/views.py` and their templates), Day plan "Add stop" (`routes/forms.py`), Fare report (`reports/forms.py`), and Post/Find a shared ride (`rides/forms.py`).
+- **Format:** unique zone names keep their existing labels (`Name (Borough)` or `Borough: Name`). When a zone name appears more than once, its `zone_id` is added (`Name (Borough, #id)` or `Borough: Name (#id)`). Dynamic counting also handles any duplicate names created later in the admin (US42).
 ## Our choices (keyboard users can't select a zone, bug #130, 2026-12-06)
 
 Found at the testing party (Team 2, Chrome). Front end plus one view helper; no model, migration, API or dependency change.
 - **Two ways, both kept:** Pickup and Dropoff "choose from list" menus in the selection card (the main fix, as on Compare), and Enter or Space on a zone that has keyboard focus works like a click (Chrome already lets Tab reach the zone shapes, which is what the report tried). The key handler goes through `clickZone()`, so while a day plan waits for a stop, Enter adds that stop.
 - **Lists:** "or choose pickup from list" sets the pickup and keeps the dropoff; "or choose dropoff from list" sets the dropoff and is disabled until there is a pickup, like the map. Both reset after a pick, as on Compare, and reuse `selectRoute()`. Labels are "Borough: Name", the same as Compare.
-- **One list of zones:** `zone_choices()` in `zones/views.py` now feeds both the map and Compare, so #126 (repeated names in zone lists) changes one place.
+- **One list of zones:** `map_zone_choices()` in `zones/views.py` feeds both the map and Compare and adds IDs to repeated names (#126).
 - **Name box on focus:** the #143 guard closed every name box Leaflet opened for a zone that wasn't hovered, which also closed the box Leaflet opens when a zone gets keyboard focus. The guard now also keeps the box of the zone that has focus (Leaflet closes it on blur).
 
 ## Our choices ("Now" leaves the old day and time in the form, bug #127, 2026-12-06)
@@ -664,9 +669,15 @@ Found at the testing party (Team 4, production). Parts (b) and (c) are PR #165; 
   - **Clocks go back** (first Sunday of November): 1:00–1:59 AM happens twice. We take the **first** one (daylight time), the one a rider most likely means by "1:30 AM". The second 1:00–1:59 AM can't be entered; a report an hour off doesn't change the hour's statistics much, and asking every rider which 1:30 they meant would be confusing.
   - **Clocks go forward** (second Sunday of March): 2:00–2:59 AM doesn't exist. The form says so in plain words: "That time doesn't exist in New York: the clocks jump from 2:00 to 3:00 AM that night. Choose a time before 2:00 AM or from 3:00 AM."
   - The field returns the time in UTC, because Python never treats an ambiguous New York time as equal to or ordered against a time in another zone, which would break the 30-day and "not in the future" checks.
+
 ## Our choices (reopen Full ride when accepted rider deletes account, bug #146, 2026-12-06)
 
 Found at the testing party: when an accepted rider deleted their account, `on_delete=CASCADE` removed their `RideInterest` row, leaving the seat free while `RidePost.status` stayed `full` (hidden from search and uneditable).
 - **Signal on `RideInterest`:** `post_delete` receiver `_recheck_post_capacity_on_interest_delete` in `rides/interest.py` (connected in `rides.apps.RidesConfig.ready`) locks the `RidePost` row (`select_for_update`) and calls `_sync_post_capacity` whenever an `accepted` `RideInterest` is deleted, covering self-service account deletion, admin deletion, and `withdraw_interest`. Closed, deleted and removed posts are untouched.
-- **Data repair:** migration `rides/0008_reopen_stuck_full_rides` reopens any existing `full` post whose accepted interest count is below `seats`. No schema change, so it stays compatible with older Production code sharing the database.
+- **Existing records:** no automatic data migration. Rides already stuck as Full with a free seat need a separate team-approved repair or manual reopening by the owner or an admin.
 
+## Our choices (ride-sharing state after withdraw, decline or delete, bug #151, 2026-12-06)
+
+Found at the testing party (Team 4, production): two state-display bugs on My rides (US37) and Conversation (US36). No model, migration, API or dependency change.
+- **Withdrawn rider on a closed ride (`rides/my_rides.py`):** in `asked_status`, `interest is None` (`Withdrawn`) is checked before `RidePost.CLOSED` (while `DELETED` and `REMOVED` still take precedence). A rider who withdrew before the owner closed the post sees "Withdrawn" with no link to `/rides/<id>/` (which 404s for them), keeping only the Messages link.
+- **Read-only empty conversations (`rides/templates/rides/conversation.html`, `rides/static/rides/js/conversation.js`):** `#conversation-empty` ("No messages yet. Say hello and agree where to meet.") is omitted when `read_only` is set on render, and hidden by `becomeReadOnly()` if a conversation becomes read-only while open.

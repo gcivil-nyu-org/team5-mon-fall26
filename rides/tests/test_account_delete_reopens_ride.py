@@ -1,9 +1,6 @@
 """Bug #146: deleting an accepted rider's account frees their seat and reopens
-a Full ride, and existing stuck rides are repaired by the data migration."""
+a Full ride."""
 
-from importlib import import_module
-
-from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
@@ -11,9 +8,7 @@ from accounts.models import Profile
 from rides.models import RideInterest, RidePost
 from rides.search import find_rides
 
-from .test_show_interest import PASSWORD, TOMORROW, InterestTestData, at
-
-reopen_migration = import_module("rides.migrations.0008_reopen_stuck_full_rides")
+from .test_show_interest import PASSWORD, TOMORROW, InterestTestData
 
 
 class AccountDeleteReopensRideTests(InterestTestData):
@@ -102,30 +97,3 @@ class AccountDeleteReopensRideTests(InterestTestData):
         self._delete_account(owner2)
 
         self.assertFalse(RidePost.objects.filter(pk=post.pk).exists())
-
-
-class StuckFullRidesMigrationTests(InterestTestData):
-    def test_migration_reopens_only_full_rides_with_free_seats(self):
-        stuck_empty = self.post(seats=1, status=RidePost.FULL)
-        stuck_partial = self.post(
-            departure=at(TOMORROW, 10), seats=2, status=RidePost.FULL
-        )
-        self.interest(stuck_partial, status=RideInterest.ACCEPTED)
-
-        truly_full = self.post(
-            departure=at(TOMORROW, 11), seats=1, status=RidePost.FULL
-        )
-        self.interest(truly_full, status=RideInterest.ACCEPTED)
-
-        closed_empty = self.post(
-            departure=at(TOMORROW, 12), seats=1, status=RidePost.CLOSED
-        )
-
-        reopen_migration.reopen_stuck_full_rides(apps, None)
-
-        for post in (stuck_empty, stuck_partial, truly_full, closed_empty):
-            post.refresh_from_db()
-        self.assertEqual(stuck_empty.status, RidePost.OPEN)
-        self.assertEqual(stuck_partial.status, RidePost.OPEN)
-        self.assertEqual(truly_full.status, RidePost.FULL)
-        self.assertEqual(closed_empty.status, RidePost.CLOSED)

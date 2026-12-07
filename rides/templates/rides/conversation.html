@@ -28,7 +28,7 @@
         </li>
       {% endfor %}
     </ol>
-    <p id="conversation-empty" class="chat-empty"{% if thread %} hidden{% endif %}>No messages yet. Say hello and agree where to meet.</p>
+    {% if not read_only %}<p id="conversation-empty" class="chat-empty"{% if thread %} hidden{% endif %}>No messages yet. Say hello and agree where to meet.</p>{% endif %}
 
     <p id="conversation-read-only" class="chat-read-only"{% if not read_only %} hidden{% endif %}>{{ read_only|default:"" }}</p>
 

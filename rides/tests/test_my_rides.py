@@ -176,6 +176,20 @@ class AskedRidesTests(MyRidesTestData):
             [(r.status, r.unread, r.detail_url) for r in rows], [("Withdrawn", 1, None)]
         )
 
+    def test_withdrawn_ride_that_was_closed_stays_withdrawn_with_no_detail_link(self):
+        post = self.post(status=RidePost.CLOSED)
+        self.message(post, self.rider, self.owner, "QA hi")
+        response = self.page()
+        rows = response.context["asked_rides"]
+        self.assertEqual(
+            [(r.status, r.detail_url) for r in rows], [("Withdrawn", None)]
+        )
+        self.assertNotContains(response, "This shared ride was closed.")
+        self.assertNotContains(
+            response, f'href="{reverse("rides:ride_detail", args=[post.pk])}"'
+        )
+        self.assertContains(response, f'href="{self.conversation(post, self.rider)}"')
+
 
 class UnreadTests(MyRidesTestData):
     """Unread counts per conversation, cleared when it is opened."""

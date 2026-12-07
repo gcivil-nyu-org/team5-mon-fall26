@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
@@ -41,7 +42,7 @@ def map_view(request, saved_route=None):
             "surge_ratio": settings.SURGE_FARE_PER_MILE_RATIO,
             "min_trip_count": settings.MIN_TRIP_COUNT,
             # #130: Pickup and Dropoff lists, so the map works without a mouse.
-            "zone_choices": zone_choices(),
+            "zone_choices": map_zone_choices(borough_first=True),
         },
     )
 
@@ -96,15 +97,61 @@ def compare_view(request, saved_comparison=None):
             "start_b": start_b,
             "link_message": " ".join(messages),
             "saved_comparison": saved_comparison,
-            "zone_choices": zone_choices(),
+            # "or choose from list": zones on the map, borough then name.
+            "zone_choices": map_zone_choices(borough_first=True),
         },
     )
 
 
-def zone_choices():
-    """Zones drawn on the map, borough then name, for the "choose from a
-    list" menus on the map (#130) and Compare (US22)."""
-    return Zone.objects.filter(zone_id__in=shape_zone_ids()).order_by("borough", "name")
+def map_zones():
+    """Zones drawn on the map (1..263), ordered by borough, name, then id."""
+    return Zone.objects.filter(zone_id__in=shape_zone_ids()).order_by(
+        "borough", "name", "zone_id"
+    )
+
+
+def _zone_choice_label(zone, repeated_names, *, borough_first=False):
+    repeated = zone.name in repeated_names
+    if borough_first:
+        base = f"{zone.borough}: {zone.name}"
+        return f"{base} (#{zone.zone_id})" if repeated else base
+    if repeated:
+        return f"{zone.name} ({zone.borough}, #{zone.zone_id})"
+    return f"{zone.name} ({zone.borough})"
+
+
+def zone_choice_labels(zones, *, borough_first=False):
+    """Map zone_id to dropdown label, adding #id when a zone name repeats."""
+    zones = list(zones)
+    counts = Counter(zone.name for zone in zones)
+    repeated_names = {name for name, count in counts.items() if count > 1}
+    return {
+        zone.zone_id: _zone_choice_label(
+            zone, repeated_names, borough_first=borough_first
+        )
+        for zone in zones
+    }
+
+
+def map_zone_choices(*, borough_first=False):
+    """(zone_id, label) pairs for zones on the map, disambiguating repeats."""
+    zones = list(map_zones())
+    labels = zone_choice_labels(zones, borough_first=borough_first)
+    return [(zone.zone_id, labels[zone.zone_id]) for zone in zones]
+
+
+def configure_zone_fields(form, *field_names, borough_first=False):
+    """Populate zone ModelChoiceFields with map zones and unambiguous labels."""
+    choices = map_zone_choices(borough_first=borough_first)
+    queryset = map_zones()
+    for name in field_names:
+        field = form.fields[name]
+        field.queryset = queryset
+        field.choices = (
+            choices
+            if field.empty_label is None
+            else [("", field.empty_label), *choices]
+        )
 
 
 @lru_cache(maxsize=1)
