@@ -52,8 +52,9 @@ NOTE_CONTACT = (
     "Other riders will see it."
 )
 TOO_MANY_OPEN = (
-    f"You already have {MAX_OPEN_POSTS} open shared rides, the most you can have "
-    "at a time. You can post another once one of them has departed."
+    f"You already have {MAX_OPEN_POSTS} upcoming shared rides (open or full), the "
+    "most you can have at a time. You can post another once one of them has "
+    "departed, or after you close or delete one."
 )
 TOO_FEW_SEATS = "Seats cannot be fewer than the riders already accepted."
 EDIT_UNAVAILABLE = "Only an open, upcoming ride can be edited."
@@ -118,8 +119,19 @@ def default_departure(now):
     return floor if floor == soon else floor + timedelta(minutes=STEP_MINUTES)
 
 
+# Bug #135: Full posts count towards the limit of MAX_OPEN_POSTS, because a
+# full post reopens when a seat frees up (undo acceptance, withdraw, account
+# deletion), which could otherwise leave 4 open. Chosen by Shyam, PO to
+# confirm; see docs/decisions.md. Remove RidePost.FULL to count open only.
+COUNTED_TOWARDS_LIMIT = (RidePost.OPEN, RidePost.FULL)
+
+
 def open_posts(user, now):
-    return RidePost.objects.open(now).filter(owner=user).count()
+    """The user's posts that count towards the limit: open or full, and not
+    yet departed."""
+    return RidePost.objects.filter(
+        owner=user, status__in=COUNTED_TOWARDS_LIMIT, departure_at__gt=now
+    ).count()
 
 
 class RidePostForm(forms.ModelForm):
