@@ -542,6 +542,11 @@ class ClockChangeTests(FareReportTestData):
             datetime(2027, 3, 14, 7, 0, tzinfo=dt_timezone.utc),
         )
 
+    def test_a_time_that_already_has_a_zone_is_kept(self):
+        moment = datetime(2026, 11, 1, 1, 30, tzinfo=NYC_TZ)
+        self.assertEqual(self.clean(moment), moment)
+        self.assertEqual(self.clean(moment).utcoffset(), moment.utcoffset())
+
     def test_empty_and_bad_values_are_still_refused(self):
         self.assertIsNone(report_forms.NycDateTimeField(required=False).clean(""))
         with self.assertRaises(ValidationError):
