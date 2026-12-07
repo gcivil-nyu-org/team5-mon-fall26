@@ -209,6 +209,40 @@ class DisplayNameFormTests(TestCase):
             with self.subTest(name=name):
                 self.assertEqual(self.errors_for(name), [NAME_TAKEN])
 
+    def test_a_name_that_only_adds_punctuation_or_spaces_is_taken(self):
+        # Bug #150 (b): "Tester Four." read as another rider's "Tester Four".
+        Profile.objects.create(user=self.other, display_name="Tester Four")
+        for name in (
+            "Tester Four.",
+            "tester four.",
+            "Tester.Four",
+            "Tester-Four",
+            "Tester_Four",
+            "TesterFour",
+            "T.ester Four",
+            "Tester Four..",
+            "-Tester Four-",
+            "Tester  Four",
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(self.errors_for(name), [NAME_TAKEN])
+
+    def test_punctuation_in_the_existing_name_is_ignored_too(self):
+        Profile.objects.create(user=self.other, display_name="J.Doe_42")
+        for name in ("J Doe 42", "jdoe42", "J-Doe-42"):
+            with self.subTest(name=name):
+                self.assertEqual(self.errors_for(name), [NAME_TAKEN])
+
+    def test_names_with_different_letters_or_numbers_are_still_free(self):
+        Profile.objects.create(user=self.other, display_name="Tester Four")
+        for name in ("Tester Five", "Tester Four 2", "Testers Four", "Tester For"):
+            with self.subTest(name=name):
+                self.assertEqual(self.cleaned(name), name)
+
+    def test_the_users_own_name_with_new_punctuation_is_allowed(self):
+        Profile.objects.create(user=self.user, display_name="Night Owl")
+        self.assertEqual(self.cleaned("Night.Owl"), "Night.Owl")
+
     def test_the_users_own_name_in_new_capitals_is_allowed(self):
         Profile.objects.create(user=self.user, display_name="Rider")
         self.assertEqual(self.cleaned("RIDER"), "RIDER")
