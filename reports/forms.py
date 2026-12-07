@@ -3,8 +3,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
 
-from zones.models import Zone
-from zones.views import NYC_TZ, shape_zone_ids
+from zones.views import NYC_TZ, configure_zone_fields
 
 from .models import MAX_FARE, FareReport
 from .review import DAILY_LIMIT, MAX_AGE, reports_today, review_status
@@ -80,14 +79,7 @@ class FareReportForm(forms.ModelForm):
         self.user = user
         self.now = now or timezone.now()
         super().__init__(*args, **kwargs)
-        on_map = Zone.objects.filter(zone_id__in=shape_zone_ids()).order_by(
-            "borough", "name"
-        )
-        for name in ("pickup_zone", "dropoff_zone"):
-            self.fields[name].queryset = on_map
-            self.fields[name].label_from_instance = (
-                lambda zone: f"{zone.name} ({zone.borough})"
-            )
+        configure_zone_fields(self, "pickup_zone", "dropoff_zone")
         self.fields["rideshare_service"].choices = [
             ("", "None")
         ] + FareReport.SERVICE_CHOICES

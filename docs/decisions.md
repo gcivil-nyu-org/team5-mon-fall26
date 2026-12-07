@@ -630,3 +630,9 @@ Found at the testing party (Team 4, production, 390 x 844): on inner pages the h
 - **Also fixed:** at phone width the map's and Compare's selection card ended 29px past the screen (50px from the left, plus a width of the screen minus 48px, plus padding), which also scrolled those pages sideways. Below 600px it is now `box-sizing: border-box` and 60px narrower than the screen.
 - **Not changed:** the 50-character name limit, and the plan detail page (already fine).
 
+## Our choices (zone ID on repeated names in dropdowns, bug #126, 2026-12-06)
+
+Found at the testing party (Team 3): "Corona" appeared twice and "Governor's Island/Ellis Island/Liberty Island" appeared three times in zone dropdowns with no way to tell them apart. Shared helper in `zones/views.py`; no model, migration, API or dependency change.
+- **Shared helper:** `map_zones`, `zone_choice_labels`, `map_zone_choices` and `configure_zone_fields` in `zones/views.py` supply the map zones (`1..263`, ordered by borough, name, then `zone_id`) and compute labels dynamically from the current `Zone` rows. Used by Compare (`zones/views.py` + `zones/templates/zones/compare.html`), Day plan "Add stop" (`routes/forms.py`), Fare report (`reports/forms.py`), and Post/Find a shared ride (`rides/forms.py`).
+- **Format:** unique zone names keep their existing labels (`Name (Borough)` or `Borough: Name`). When a zone name appears more than once, its `zone_id` is added (`Name (Borough, #id)` or `Borough: Name (#id)`). Dynamic counting also handles any duplicate names created later in the admin (US42).
+
