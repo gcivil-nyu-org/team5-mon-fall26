@@ -109,9 +109,12 @@ fetch("/api/zones")
             if (e.target === hoveredZone) clearHover();
           },
           // Leaflet can also open a name box later, for example when a map
-          // drag that crossed this zone ends. Only the hovered zone keeps one.
+          // drag that crossed this zone ends. Only the hovered zone keeps one,
+          // and the zone with keyboard focus (#130), whose box Leaflet opens on
+          // focus and closes on blur.
           tooltipopen: (e) => {
-            if (e.target !== hoveredZone) e.target.closeTooltip();
+            const focused = document.activeElement === e.target.getElement();
+            if (e.target !== hoveredZone && !focused) e.target.closeTooltip();
           },
         });
         zoneLayer.bindTooltip(
