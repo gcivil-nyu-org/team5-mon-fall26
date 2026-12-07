@@ -31,6 +31,18 @@ Entry format:
 
 ## Log
 
+### 2026-12-06 — fix-127-now-fills-form (bug #127, found at the testing party)
+**What changed:**
+- `routes/static/routes/js/cheapest.js`: "Now" fills Day and Start time with the New York day and time it uses.
+- `zones/templates/zones/map.html`: the cheapest-hour Start time takes any minute (`step="60"`); `routes/views.py` docstring updated.
+- Docs: `decisions.md` (bug #127 section).
+
+**Decisions made (also in `decisions.md`):** fill the form rather than clear the result; any minute only for the cheapest-hour picker.
+
+**Tests:** 2 new tests in `zones/tests/cheapest.test.js` (Now fills the form and keeps the result; Find after Now asks for the same time), both failing on develop; `routes/tests/test_cheapest.py` checks `step="60"`. Checked in Chrome: Friday 22:00 → Now shows today and the current New York time, the form is valid, and Find sends the same request.
+
+**Next step:** PR into `develop` with "Fixes #127", built on #130 (merge #130 first).
+
 ### 2026-12-06 — fix-130-keyboard-zone-select (bug #130, found at the testing party)
 **What changed:**
 - `zones/templates/zones/map.html`, `zones/static/zones/css/map.css`: "or choose pickup from list" and "or choose dropoff from list" menus under the Pickup and Dropoff rows (`#pickup-choose`, `#dropoff-choose`, class `zone-choose`).
