@@ -1,5 +1,6 @@
 """US23 #70: Save a comparison (two zones from the compare page, US22)."""
 
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -389,9 +390,14 @@ class ComparisonLinksTests(ComparisonTestData):
         self.assertContains(page, 'id="my-comparisons"')
         self.assertContains(page, reverse("routes:my_comparisons"))
 
-    def test_map_page_does_not_link_to_my_comparisons(self):
+    def test_map_page_links_to_my_comparisons(self):
+        # Bug #125: the map now has the same header as every page.
         page = self.client.get(reverse("zones:map"))
-        self.assertNotContains(page, reverse("routes:my_comparisons"))
+        self.assertContains(
+            page,
+            f'<a href="{reverse("routes:my_comparisons")}">Comparisons</a>',
+            html=True,
+        )
 
     def test_signed_in_compare_card_has_a_hidden_save_row_with_csrf(self):
         page = self.client.get(reverse("zones:compare"))
@@ -412,3 +418,19 @@ class ComparisonLinksTests(ComparisonTestData):
         )
         self.assertNotContains(page, 'id="save-comparison-form"')
         self.assertContains(page, "Sign in to save comparisons")
+
+
+class SavedComparisonDateTests(ComparisonTestData):
+    """#149 (c): the "Saved" date is the New York date, not the UTC one."""
+
+    def test_evening_save_shows_the_new_york_date(self):
+        # 02:41 UTC on Nov 21 is 9:41 PM on Fri Nov 20 in New York (EST).
+        comparison = SavedComparison.objects.create(
+            user=self.user, name="Work vs airport", zone_a=self.midtown, zone_b=self.jfk
+        )
+        SavedComparison.objects.filter(pk=comparison.pk).update(
+            created_at=datetime(2026, 11, 21, 2, 41, tzinfo=timezone.utc)
+        )
+        page = self.client.get(reverse("routes:my_comparisons"))
+        self.assertContains(page, "Saved Nov 20, 2026")
+        self.assertNotContains(page, "Saved Nov 21, 2026")

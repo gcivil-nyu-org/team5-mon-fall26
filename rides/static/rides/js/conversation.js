@@ -67,6 +67,7 @@
   function becomeReadOnly(reason) {
     finished = true;
     stop();
+    if (empty) empty.hidden = true;
     if (form) form.hidden = true;
     if (notice) {
       notice.textContent = reason;

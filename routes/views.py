@@ -88,8 +88,8 @@ def cheapest_api(request):
     """GET /api/routes/cheapest?from=&to=&day=&start=HH:MM (US16 #45).
 
     Same zone and day validation as /api/routes/leave-by. `start` is any
-    HH:MM, so "Now" can send the exact current NYC time; the map's custom
-    start time picker moves in 15-minute steps.
+    HH:MM, so "Now" can send the exact current NYC time; the map's start
+    time picker takes any minute too, so the time Now fills in is valid (#127).
     """
     pickup = _parse_int(request.GET.get("from"), 1, MAX_ZONE_ID)
     dropoff = _parse_int(request.GET.get("to"), 1, MAX_ZONE_ID)

@@ -63,6 +63,35 @@ fetch("/api/zones")
   .then((data) => {
     const breaks = computeBreaks(data.features.map((f) => f.properties.trip_count));
 
+    // #143: the hover outline is drawn in its own pane above the zones and
+    // ignores the mouse, so the zone under the cursor is never moved in the
+    // page. (Moving it with bringToFront() made Chrome drop mouseout events,
+    // leaving outlines and name boxes stuck on the map.) Only one zone is
+    // hovered at a time: hovering a new zone clears the old one first.
+    const hoverPane = map.createPane("hoverPane");
+    hoverPane.style.zIndex = 440; // above zones (400), below sameZonePane (450) and tooltips (650)
+    hoverPane.style.pointerEvents = "none";
+    let hoveredZone = null;
+    let hoverOutline = null;
+
+    function clearHover() {
+      if (hoverOutline) hoverOutline.remove();
+      if (hoveredZone) hoveredZone.closeTooltip();
+      hoverOutline = null;
+      hoveredZone = null;
+    }
+
+    function showHover(zoneLayer) {
+      if (zoneLayer === hoveredZone) return;
+      clearHover();
+      hoveredZone = zoneLayer;
+      hoverOutline = L.geoJSON(zoneLayer.feature, {
+        pane: "hoverPane",
+        interactive: false,
+        style: { color: "#000", weight: 3, fill: false },
+      }).addTo(map);
+    }
+
     const layer = L.geoJSON(data, {
       style: (feature) => ({
         fillColor: colorFor(feature.properties.trip_count, breaks),
@@ -72,16 +101,29 @@ fetch("/api/zones")
       }),
       onEachFeature: (feature, zoneLayer) => {
         const p = feature.properties;
+        // These handlers are added before bindTooltip(), so on mouseover this
+        // zone is already the hovered one when Leaflet opens its name box.
+        zoneLayer.on({
+          mouseover: (e) => showHover(e.target),
+          mouseout: (e) => {
+            if (e.target === hoveredZone) clearHover();
+          },
+          // Leaflet can also open a name box later, for example when a map
+          // drag that crossed this zone ends. Only the hovered zone keeps one,
+          // and the zone with keyboard focus (#130), whose box Leaflet opens on
+          // focus and closes on blur.
+          tooltipopen: (e) => {
+            const focused = document.activeElement === e.target.getElement();
+            if (e.target !== hoveredZone && !focused) e.target.closeTooltip();
+          },
+        });
         zoneLayer.bindTooltip(
           `<strong>${p.name}</strong><br>${p.borough}<br>${p.trip_count.toLocaleString()} pickups`,
           { sticky: true }
         );
-        zoneLayer.on({
-          mouseover: (e) => e.target.setStyle({ weight: 3, color: "#000" }).bringToFront(),
-          mouseout: (e) => layer.resetStyle(e.target),
-        });
       },
     }).addTo(map);
+    map.on("mouseout", clearHover); // the mouse left the whole map
 
     map.fitBounds(layer.getBounds());
     const legend = addLegend(breaks, data.day, data.hour);

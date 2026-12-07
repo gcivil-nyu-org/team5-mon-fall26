@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from reports.forms import NycDateTimeField
 from zones.models import Zone
-from zones.views import NYC_TZ, shape_zone_ids
+from zones.views import NYC_TZ, configure_zone_fields
 
 from .models import (
     MAX_OPEN_POSTS,
@@ -24,6 +24,20 @@ from .models import (
 MAX_DAYS_AHEAD = 14
 STEP_MINUTES = 15
 
+
+class MultilineField(forms.CharField):
+    """Bug #152: a textarea's text with every line break as \\n.
+
+    The box's maxlength counts a line break as 1 character, but the browser
+    sends it as \\r\\n (2). \\r\\n and \\r become \\n before the length check, so
+    the browser and the server count the same, and the text is stored that
+    way."""
+
+    def to_python(self, value):
+        value = super().to_python(value)
+        return value.replace("\r\n", "\n").replace("\r", "\n")
+
+
 SAME_ZONES = "Choose a dropoff zone that is different from the pickup zone."
 DEPARTURE_REQUIRED = "Enter the departure date and time."
 DEPARTURE_PAST = "Choose a departure time in the future."
@@ -38,16 +52,48 @@ NOTE_CONTACT = (
     "Other riders will see it."
 )
 TOO_MANY_OPEN = (
-    f"You already have {MAX_OPEN_POSTS} open shared rides, the most you can have "
-    "at a time. You can post another once one of them has departed."
+    f"You already have {MAX_OPEN_POSTS} upcoming shared rides (open or full), the "
+    "most you can have at a time. You can post another once one of them has "
+    "departed, or after you close or delete one."
 )
 TOO_FEW_SEATS = "Seats cannot be fewer than the riders already accepted."
 EDIT_UNAVAILABLE = "Only an open, upcoming ride can be edited."
 
 # Contact details riders might put in the note by mistake: an email address,
 # or a phone number (10 or more digits, with or without separators).
+# Bug #150: how strict these are was chosen by Shyam, PO to confirm; see
+# docs/decisions.md. Change the two constants to make them looser or stricter.
+# Characters that may sit between the digits of a phone number. Not ":" or
+# ",", so a list of times ("10:30, 11:45, 12:15") stays allowed.
+PHONE_SEPARATORS = r"\s().+/_\\-"
+# Endings an email address written out with spaces, "(at)" or "dot" must
+# have, so ordinary words around "at" aren't taken for one.
+EMAIL_ENDINGS = "com|net|org|edu|gov|io|co|us|uk|ca|me|info|biz|app|dev|ai|ly|nyc"
 EMAIL_IN_TEXT = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
-PHONE_IN_TEXT = re.compile(r"(?:\d[\s().+-]*){10,}")
+PHONE_IN_TEXT = re.compile(rf"(?:\d[{PHONE_SEPARATORS}]*){{10,}}")
+_LOCAL = r"[a-z0-9._%+-]+"
+_BRACKETED = r"\s*[(\[{{]\s*{word}\s*[)\]}}]\s*"
+_DOT = rf"(?:\s*\.\s*|\s+dot\s+|{_BRACKETED.format(word='dot')})"
+_DOMAIN = rf"[a-z0-9-]+(?:{_DOT}[a-z0-9-]+)*?{_DOT}(?:{EMAIL_ENDINGS})\b"
+# "@" with spaces around it, or "(at)", "[at]", "{at}": "qa.rider @ gmail.com".
+WRITTEN_EMAIL = re.compile(
+    rf"{_LOCAL}(?:\s*@\s*|{_BRACKETED.format(word='at')}){_DOMAIN}", re.IGNORECASE
+)
+# A plain "at" only with a spelled-out "dot" ("qa.rider at gmail dot com"),
+# so "Looking at Uber.com prices" is fine.
+SPELLED_EMAIL = re.compile(
+    rf"{_LOCAL}\s+at\s+[a-z0-9-]+(?:\s+dot\s+|{_BRACKETED.format(word='dot')})"
+    rf"(?:[a-z0-9-]+{_DOT})*(?:{EMAIL_ENDINGS})\b",
+    re.IGNORECASE,
+)
+
+
+def contains_contact_details(text):
+    """True if the text has an email address or a phone number in it."""
+    return any(
+        pattern.search(text)
+        for pattern in (EMAIL_IN_TEXT, WRITTEN_EMAIL, SPELLED_EMAIL, PHONE_IN_TEXT)
+    )
 
 
 def _quarter_floor(moment):
@@ -73,8 +119,19 @@ def default_departure(now):
     return floor if floor == soon else floor + timedelta(minutes=STEP_MINUTES)
 
 
+# Bug #135: Full posts count towards the limit of MAX_OPEN_POSTS, because a
+# full post reopens when a seat frees up (undo acceptance, withdraw, account
+# deletion), which could otherwise leave 4 open. Chosen by Shyam, PO to
+# confirm; see docs/decisions.md. Remove RidePost.FULL to count open only.
+COUNTED_TOWARDS_LIMIT = (RidePost.OPEN, RidePost.FULL)
+
+
 def open_posts(user, now):
-    return RidePost.objects.open(now).filter(owner=user).count()
+    """The user's posts that count towards the limit: open or full, and not
+    yet departed."""
+    return RidePost.objects.filter(
+        owner=user, status__in=COUNTED_TOWARDS_LIMIT, departure_at__gt=now
+    ).count()
 
 
 class RidePostForm(forms.ModelForm):
@@ -92,7 +149,7 @@ class RidePostForm(forms.ModelForm):
         initial=1,
         help_text="How many other riders can join you.",
     )
-    note = forms.CharField(
+    note = MultilineField(
         label="Note (optional)",
         required=False,
         max_length=NOTE_MAX_LENGTH,
@@ -112,14 +169,7 @@ class RidePostForm(forms.ModelForm):
         self.now = now or timezone.now()
         super().__init__(*args, **kwargs)
         if "pickup_zone" in self.fields:
-            on_map = Zone.objects.filter(zone_id__in=shape_zone_ids()).order_by(
-                "borough", "name"
-            )
-            for name in ("pickup_zone", "dropoff_zone"):
-                self.fields[name].queryset = on_map
-                self.fields[name].label_from_instance = (
-                    lambda zone: f"{zone.name} ({zone.borough})"
-                )
+            configure_zone_fields(self, "pickup_zone", "dropoff_zone")
         self.fields["departure_at"].widget.attrs.update(
             {
                 "step": str(STEP_MINUTES * 60),
@@ -141,7 +191,7 @@ class RidePostForm(forms.ModelForm):
 
     def clean_note(self):
         note = self.cleaned_data["note"]
-        if EMAIL_IN_TEXT.search(note) or PHONE_IN_TEXT.search(note):
+        if contains_contact_details(note):
             raise forms.ValidationError(NOTE_CONTACT)
         return note
 
@@ -263,20 +313,16 @@ class RideSearchForm(forms.Form):
     def __init__(self, *args, now=None, **kwargs):
         self.now = now or timezone.now()
         super().__init__(*args, **kwargs)
-        on_map = Zone.objects.filter(zone_id__in=shape_zone_ids()).order_by(
-            "borough", "name"
-        )
         # "from" and "to" match the other pages' links (?from=&to=).
         zones = {}
         for name, label in (("from", "Pickup zone"), ("to", "Dropoff zone")):
-            field = forms.ModelChoiceField(
-                queryset=on_map,
+            zones[name] = forms.ModelChoiceField(
+                queryset=Zone.objects.none(),
                 label=label,
                 error_messages={"required": f"Choose a {label.lower()}."},
             )
-            field.label_from_instance = lambda zone: f"{zone.name} ({zone.borough})"
-            zones[name] = field
         self.fields = {**zones, **self.fields}
+        configure_zone_fields(self, "from", "to")
         today = self.today()
         self.fields["date"].widget.attrs.update(
             {
@@ -311,7 +357,7 @@ MESSAGE_TOO_LONG = f"Keep your message to {MESSAGE_MAX_LENGTH} characters or few
 class RideMessageForm(forms.Form):
     """US36 #98: one message, 1 to 500 characters after trimming spaces."""
 
-    text = forms.CharField(
+    text = MultilineField(
         label="Message",
         max_length=MESSAGE_MAX_LENGTH,
         strip=True,
@@ -334,6 +380,7 @@ class ContentReportForm(forms.ModelForm):
     class Meta:
         model = ContentReport
         fields = ["reason", "note"]
+        field_classes = {"note": MultilineField}
         labels = {"reason": "Why are you reporting this?", "note": "Note (optional)"}
         help_texts = {
             "note": f"Up to {REPORT_NOTE_MAX_LENGTH} characters. Only admins see it."

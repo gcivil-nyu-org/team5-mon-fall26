@@ -9,6 +9,9 @@ from zones.views import NYC_TZ
 from . import review
 from .models import FareReport
 
+# Shown in "usual Uber/Lyft fare" for a report without a quote (#140).
+NO_QUOTE = "No quote"
+
 
 class ReviewActionForm(ActionForm):
     """US44 #118: the optional reason box next to the "Action" menu."""
@@ -40,6 +43,7 @@ class FareReportAdmin(admin.ModelAdmin):
         "usual_fare",
         "rideshare_service",
         "rideshare_quote",
+        "usual_rideshare_fare",
         "status",
         "reviewed_by",
         "reviewed_at",
@@ -68,6 +72,7 @@ class FareReportAdmin(admin.ModelAdmin):
         "usual_fare",
         "rideshare_service",
         "rideshare_quote",
+        "usual_rideshare_fare",
         "status",
         "created_at",
         "reviewed_by",
@@ -90,6 +95,16 @@ class FareReportAdmin(admin.ModelAdmin):
     @admin.display(description="usual fare (that day and hour)")
     def usual_fare(self, report):
         stats = review.usual_fare(report)
+        if not stats["enough_data"]:
+            return "Not enough data"
+        return f"${stats['fare_avg']:.2f} ({stats['trip_count']:,} trips)"
+
+    @admin.display(description="usual Uber/Lyft fare (that day and hour)")
+    def usual_rideshare_fare(self, report):
+        """#140: what the quote is compared with, only when there is one."""
+        if report.rideshare_quote is None:
+            return NO_QUOTE
+        stats = review.usual_rideshare_fare(report)
         if not stats["enough_data"]:
             return "Not enough data"
         return f"${stats['fare_avg']:.2f} ({stats['trip_count']:,} trips)"

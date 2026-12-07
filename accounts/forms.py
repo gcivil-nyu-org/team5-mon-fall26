@@ -6,6 +6,8 @@ from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.auth.forms import AuthenticationForm, UsernameField
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Value
+from django.db.models.functions import Lower, Replace
 
 from .models import DISPLAY_NAME_MAX_LENGTH, Profile
 
@@ -173,8 +175,10 @@ NAME_TAKEN = "That display name is already taken. Choose another one."
 # rider's "Alex" past the case-insensitive uniqueness check.
 ALLOWED_NAME = re.compile(r"[A-Za-z0-9 ._-]+")
 HAS_LETTER_OR_NUMBER = re.compile(r"[A-Za-z0-9]")
-# Compared ignoring capitals, so nobody can pose as the site or its staff.
-RESERVED_NAMES = frozenset(
+# Bug #141: a name containing one of these words is refused, so nobody can
+# pose as the site or its staff ("TaxiScope Support", "Admin Team"). Whole
+# words only, so "Badminton Fan" or "Stafford" are fine; see is_reserved().
+RESERVED_WORDS = frozenset(
     {
         "admin",
         "administrator",
@@ -185,9 +189,65 @@ RESERVED_NAMES = frozenset(
         "system",
         "official",
         "taxiscope",
-        "taxiscope nyc",
     }
 )
+# The site's own name is refused anywhere, even inside a word
+# ("MyTaxiscope"): no ordinary name contains it.
+SITE_NAME = "taxiscope"
+# A name's words: split at spaces, dots, dashes and underscores, at a change
+# from lower case to capitals ("AdminTeam", "NYCStaff") and between letters
+# and digits ("admin1").
+NAME_WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
+
+
+def is_reserved(name):
+    """True if the name contains a reserved word (or its plural with "s")
+    ignoring capitals: as a word of its own, spelled out in single letters
+    ("A.D.M.I.N", "A D M I N"), or the site's name anywhere ("Taxi Scope",
+    "MyTaxiscope"). Longer words are never joined up, so "Mo D" is fine."""
+    words = [word.lower() for word in NAME_WORD.findall(name)]
+    if SITE_NAME in "".join(words):
+        return True
+    # Each word, and each stretch of a run of single letters joined up.
+    candidates = set(words)
+    letters = []
+    for word in words + [""]:  # "" ends the last run
+        if len(word) == 1:
+            letters.append(word)
+            continue
+        spelled = "".join(letters)
+        candidates.update(
+            spelled[i:j]
+            for i in range(len(spelled))
+            for j in range(i + 1, len(spelled) + 1)
+        )
+        letters = []
+    return any(
+        word in RESERVED_WORDS or word.removesuffix("s") in RESERVED_WORDS
+        for word in candidates
+    )
+
+
+# Bug #150: names that differ only in these characters (and in capitals) are
+# the same name, so "Tester Four." can't pass as another rider's "Tester
+# Four". Chosen by Shyam, PO to confirm; see docs/decisions.md.
+NAME_IGNORED_CHARACTERS = " ._-"
+
+
+def name_key(name):
+    """The name as compared with other riders' names."""
+    key = name.lower()
+    for character in NAME_IGNORED_CHARACTERS:
+        key = key.replace(character, "")
+    return key
+
+
+def name_key_expression():
+    """name_key() of Profile.display_name, worked out in the database."""
+    expression = Lower("display_name")
+    for character in NAME_IGNORED_CHARACTERS:
+        expression = Replace(expression, Value(character), Value(""))
+    return expression
 
 
 class DisplayNameForm(forms.Form):
@@ -223,12 +283,14 @@ class DisplayNameForm(forms.Form):
             raise forms.ValidationError(NAME_OTHER_CHARACTERS)
         if not HAS_LETTER_OR_NUMBER.search(name):
             raise forms.ValidationError(NAME_NEEDS_LETTER)
-        if name.lower() in RESERVED_NAMES:
+        if is_reserved(name):
             raise forms.ValidationError(NAME_RESERVED)
         if name.lower() == self.user.email.split("@")[0].lower():
             raise forms.ValidationError(NAME_IS_EMAIL_START)
-        taken = Profile.objects.filter(display_name__iexact=name).exclude(
-            user=self.user
+        taken = (
+            Profile.objects.annotate(key=name_key_expression())
+            .filter(key=name_key(name))
+            .exclude(user=self.user)
         )
         if taken.exists():
             raise forms.ValidationError(NAME_TAKEN)

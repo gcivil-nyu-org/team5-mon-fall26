@@ -7,30 +7,10 @@
   <title>TaxiScope NYC</title>
   <link rel="stylesheet" href="{% static 'zones/vendor/leaflet/leaflet.css' %}">
   <link rel="stylesheet" href="{% static 'zones/css/map.css' %}">
+  <link rel="stylesheet" href="{% static 'accounts/css/site-header.css' %}">
 </head>
 <body{% if saved_route %} data-saved-pickup="{{ saved_route.pickup_zone_id }}" data-saved-dropoff="{{ saved_route.dropoff_zone_id }}"{% endif %}>
-  <header>
-    <h1>TaxiScope NYC</h1>
-    {# US10 #39, US11 #40: account links; the map never needs an account (US9). #}
-    <nav class="account-nav" aria-label="Account">
-      <a id="compare-link" href="{% url 'zones:compare' %}">Compare</a>
-      <a href="{% url 'routes:my_routes' %}">Routes</a>
-      <a href="{% url 'routes:my_plans' %}">Plans</a>
-      <a href="{% url 'routes:my_day_plans' %}">Day plans</a>
-      {% include "rides/_nav_link.html" %}
-      {% include "accounts/_admin_link.html" %}
-      {% if user.is_authenticated %}
-        <a href="{% url 'accounts:account' %}" class="account-email" title="My account">{{ user.email }}</a>
-        <form method="post" action="{% url 'accounts:signout' %}" class="signout-form">
-          {% csrf_token %}
-          <button type="submit" class="link-button">Sign out</button>
-        </form>
-      {% else %}
-        <a href="{% url 'accounts:signin' %}">Sign in</a>
-        <a href="{% url 'accounts:signup' %}">Sign up</a>
-      {% endif %}
-    </nav>
-  </header>
+  {% include "accounts/_site_header.html" with page="map" %}
   <section class="filters" aria-label="Taxi trip time filters">
     <label for="day-filter">Day of week</label>
     <select id="day-filter">
@@ -54,12 +34,21 @@
       <span id="pickup-zone" class="selection-name">Click a zone</span>
       <button id="clear-pickup" class="clear-btn" hidden aria-label="Clear pickup">&times;</button>
     </div>
+    {# #130: keyboard users choose zones here; a pick works like a map click. #}
+    <select id="pickup-choose" class="zone-choose" aria-label="Choose the pickup zone from a list">
+      <option value="">or choose pickup from list</option>
+      {% for zone_id, label in zone_choices %}<option value="{{ zone_id }}">{{ label }}</option>{% endfor %}
+    </select>
     <div class="selection-row">
       <span class="selection-label dropoff-label">Dropoff:</span>
       <span id="dropoff-zone" class="selection-name">—</span>
       <button type="button" id="same-zone-trip" class="same-zone-btn" hidden>Trip within this zone</button>
       <button id="clear-dropoff" class="clear-btn" hidden aria-label="Clear dropoff">&times;</button>
     </div>
+    <select id="dropoff-choose" class="zone-choose" aria-label="Choose the dropoff zone from a list" disabled>
+      <option value="">or choose dropoff from list</option>
+      {% for zone_id, label in zone_choices %}<option value="{{ zone_id }}">{{ label }}</option>{% endfor %}
+    </select>
     {# US20 #49: build a multi-stop day plan, one "+ Add stop" and map click at a time. #}
     <section id="day-plan-panel" class="day-plan-panel" hidden aria-label="Day plan">
       {% if user.is_authenticated %}
@@ -204,7 +193,7 @@
               <option value="6">Sunday</option>
             </select>
             <label for="cheapest-start">Start time</label>
-            <input id="cheapest-start" name="start" type="time" step="900" required>
+            <input id="cheapest-start" name="start" type="time" step="60" required>
             <div class="plan-buttons">
               <button type="button" id="cheapest-now">Now</button>
               <button type="submit">Find the cheapest hour</button>

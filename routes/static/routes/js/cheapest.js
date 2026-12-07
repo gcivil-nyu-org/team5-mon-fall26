@@ -136,6 +136,10 @@
 
   nowButton.addEventListener("click", () => {
     const now = nycNow();
+    // #127: the form shows the day and time the result (and a saved plan)
+    // uses. Setting .value fires no change/input event, so the result stays.
+    dayInput.value = String(now.day);
+    startInput.value = now.start;
     run(now.day, now.start, `Starting now: ${DAYS[now.day]} ${now.start} (New York time)`);
   });
 

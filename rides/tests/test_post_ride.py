@@ -275,10 +275,13 @@ class FormTests(RideTestData):
         self.assertFalse(form.is_valid())
         self.assertEqual(form.non_field_errors(), [ride_forms.TOO_MANY_OPEN])
 
-    def test_expired_full_closed_and_other_riders_posts_do_not_count(self):
+    def test_expired_closed_and_other_riders_posts_do_not_count(self):
+        # Full posts do count since bug #135 (rides/tests/test_post_limit.py).
         later = next_quarter(NOW, days=2)
         self.make_post(departure=NOW - timedelta(minutes=1))  # expired
-        self.make_post(departure=later, status=RidePost.FULL)
+        self.make_post(
+            departure=NOW - timedelta(minutes=1), status=RidePost.FULL
+        )  # expired
         self.make_post(departure=later, status=RidePost.CLOSED)
         self.make_post(departure=later)
         self.make_post(departure=later)

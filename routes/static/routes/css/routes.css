@@ -5,18 +5,6 @@ html, body {
   background: #f4f6f9;
 }
 
-header {
-  padding: 0.5rem 1rem;
-  background: #1f2a44;
-}
-
-.home-link {
-  color: #fff;
-  font-size: 1.1rem;
-  font-weight: bold;
-  text-decoration: none;
-}
-
 .routes-page {
   max-width: 420px;
   margin: 2rem auto;
@@ -24,6 +12,12 @@ header {
   border-radius: 6px;
   background: #fff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+
+/* Bug #153: a long name with no spaces (saved items, plans, notes) breaks inside the card instead of
+   running past it and widening the list's grid, which pushed the zone line, date and links out too. */
+.routes-page {
+  overflow-wrap: anywhere;
 }
 
 .routes-page h1 {
@@ -205,16 +199,6 @@ header {
   align-items: center;
   justify-content: space-between;
   gap: 0.4rem 1rem;
-}
-
-.routes-nav {
-  display: flex;
-  gap: 0.9rem;
-}
-
-.routes-nav a {
-  color: #fff;
-  font-size: 14px;
 }
 
 /* Day plans (US20) */
@@ -625,21 +609,7 @@ header {
   color: #777;
 }
 
-/* US37 #99: My rides, the nav badge, unread counts and "New" tags. */
-.nav-badge {
-  display: inline-block;
-  min-width: 1.2em;
-  margin-left: 0.25rem;
-  padding: 0 0.35em;
-  border-radius: 999px;
-  background: #d93025;
-  color: #fff;
-  font-size: 12px;
-  font-weight: bold;
-  line-height: 1.5;
-  text-align: center;
-}
-
+/* US37 #99: unread counts and "New" tags on My rides (the nav badge is in site-header.css). */
 .unread-count,
 .new-tag {
   display: inline-block;

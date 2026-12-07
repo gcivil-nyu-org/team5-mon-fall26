@@ -2,7 +2,7 @@ from django import forms
 from django.db import IntegrityError, transaction
 
 from zones.models import Zone
-from zones.views import load_zone_shapes, shape_zone_ids
+from zones.views import configure_zone_fields, shape_zone_ids
 
 from .day_plans import TOO_FEW_STOPS, TOO_MANY_STOPS, create_day_plan
 from .models import DAY_CHOICES, DayPlan, SavedComparison, SavedRoute, TripPlan
@@ -268,29 +268,18 @@ class StopTimeForm(forms.Form):
         return _quarter_hour(self.cleaned_data["leave_time"])
 
 
-class ZoneChoiceField(forms.ModelChoiceField):
-    def label_from_instance(self, zone):
-        return f"{zone.borough}: {zone.name}"
-
-
 class AddStopForm(forms.Form):
     """A stop added at the end, plus when the rider leaves the old last stop.
     Only zones with a shape can be chosen, like on the map (not 264/265)."""
 
-    zone = ZoneChoiceField(queryset=Zone.objects.none(), label="Next stop")
+    zone = forms.ModelChoiceField(queryset=Zone.objects.none(), label="Next stop")
     leave_time = forms.TimeField(
         input_formats=["%H:%M"], label="Leave the last stop at"
     )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        shape_ids = [
-            feature["properties"]["LocationID"]
-            for feature in load_zone_shapes()["features"]
-        ]
-        self.fields["zone"].queryset = Zone.objects.filter(
-            zone_id__in=shape_ids
-        ).order_by("borough", "name")
+        configure_zone_fields(self, "zone", borough_first=True)
 
     def clean_leave_time(self):
         return _quarter_hour(self.cleaned_data["leave_time"])

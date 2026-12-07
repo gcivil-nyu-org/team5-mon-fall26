@@ -4,42 +4,6 @@ html, body {
   height: 100%;
 }
 
-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.5rem 1rem;
-  background: #1f2a44;
-  color: #fff;
-}
-
-/* US10 #39: account links on the right of the header. */
-.account-nav {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  font: 14px sans-serif;
-}
-
-.account-nav a,
-.account-nav .link-button {
-  color: #fff;
-}
-
-/* US11 #40: "Sign out" is a POST form (CSRF), styled like the links. */
-.signout-form {
-  margin: 0;
-}
-
-.link-button {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 .filters {
   display: flex;
   align-items: center;
@@ -81,6 +45,7 @@ header {
   background: rgba(255, 255, 255, 0.95);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
   font: 14px/1.4 sans-serif;
+  overflow-wrap: anywhere; /* bug #153: a long saved route or comparison name stays in the card */
 }
 
 .zone-selection p {
@@ -92,6 +57,13 @@ header {
   align-items: center;
   gap: 0.4rem;
   margin-bottom: 0.35rem;
+}
+
+/* #130: the "choose from list" menus under Pickup and Dropoff, as on Compare. */
+.zone-choose {
+  width: 100%;
+  margin: 0 0 0.45rem;
+  font: 13px sans-serif;
 }
 
 .selection-label {
@@ -165,12 +137,6 @@ header {
   background: #e0e0e0;
 }
 
-header h1 {
-  margin: 0;
-  font-size: 1.1rem;
-  font-family: sans-serif;
-}
-
 #map {
   height: calc(100vh - 105px);
   width: 100%;
@@ -223,6 +189,9 @@ header h1 {
   .zone-selection {
     top: 150px;
     max-height: calc(100vh - 170px);
+    /* Bug #153: left (50px) + width + padding used to end 29px past a 390px screen. */
+    box-sizing: border-box;
+    width: calc(100vw - 60px);
   }
 
   #map {
@@ -874,26 +843,3 @@ header h1 {
   font-weight: 600;
 }
 
-/* US37 #99: unread messages and new interested riders on "My rides". */
-.nav-badge {
-  display: inline-block;
-  min-width: 1.2em;
-  margin-left: 0.25rem;
-  padding: 0 0.35em;
-  border-radius: 999px;
-  background: #d93025;
-  color: #fff;
-  font-size: 12px;
-  font-weight: bold;
-  line-height: 1.5;
-  text-align: center;
-}
-
-.account-nav .visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}

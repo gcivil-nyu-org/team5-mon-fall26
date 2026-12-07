@@ -8,30 +8,10 @@
   <link rel="stylesheet" href="{% static 'zones/vendor/leaflet/leaflet.css' %}">
   <link rel="stylesheet" href="{% static 'zones/css/map.css' %}">
   <link rel="stylesheet" href="{% static 'zones/css/compare.css' %}">
+  <link rel="stylesheet" href="{% static 'accounts/css/site-header.css' %}">
 </head>
 <body data-min-trip-count="{{ min_trip_count }}" data-start-a="{{ start_a|default_if_none:'' }}" data-start-b="{{ start_b|default_if_none:'' }}" data-compare-url="{% url 'zones:compare' %}"{% if saved_comparison %} data-saved-a="{{ saved_comparison.zone_a_id }}" data-saved-b="{{ saved_comparison.zone_b_id }}"{% endif %}>
-  {# US22 #69: the map page's header, copied (see docs/decisions.md), plus "Back to map". #}
-  <header>
-    <h1>TaxiScope NYC</h1>
-    <nav class="account-nav" aria-label="Account">
-      <a id="back-to-map" href="{% url 'zones:map' %}">Back to map</a>
-      <a href="{% url 'routes:my_routes' %}">Routes</a>
-      <a href="{% url 'routes:my_plans' %}">Plans</a>
-      <a href="{% url 'routes:my_day_plans' %}">Day plans</a>
-      {% include "rides/_nav_link.html" %}
-      {% include "accounts/_admin_link.html" %}
-      {% if user.is_authenticated %}
-        <a href="{% url 'accounts:account' %}" class="account-email" title="My account">{{ user.email }}</a>
-        <form method="post" action="{% url 'accounts:signout' %}" class="signout-form">
-          {% csrf_token %}
-          <button type="submit" class="link-button">Sign out</button>
-        </form>
-      {% else %}
-        <a href="{% url 'accounts:signin' %}">Sign in</a>
-        <a href="{% url 'accounts:signup' %}">Sign up</a>
-      {% endif %}
-    </nav>
-  </header>
+  {% include "accounts/_site_header.html" with page="compare" %}
   <section class="filters" aria-label="Taxi trip time filters">
     <label for="day-filter">Day of week</label>
     <select id="day-filter">
@@ -59,7 +39,7 @@
     </div>
     <select id="a-choose" class="compare-choose" aria-label="Choose zone A from a list">
       <option value="">or choose from list</option>
-      {% for zone in zone_choices %}<option value="{{ zone.zone_id }}">{{ zone.borough }}: {{ zone.name }}</option>{% endfor %}
+      {% for zone_id, label in zone_choices %}<option value="{{ zone_id }}">{{ label }}</option>{% endfor %}
     </select>
     <div class="selection-row">
       <span class="selection-label compare-label-b">B <span aria-hidden="true">●</span></span>
@@ -68,7 +48,7 @@
     </div>
     <select id="b-choose" class="compare-choose" aria-label="Choose zone B from a list">
       <option value="">or choose from list</option>
-      {% for zone in zone_choices %}<option value="{{ zone.zone_id }}">{{ zone.borough }}: {{ zone.name }}</option>{% endfor %}
+      {% for zone_id, label in zone_choices %}<option value="{{ zone_id }}">{{ label }}</option>{% endfor %}
     </select>
     <button type="button" id="swap-zones" class="compare-swap" hidden>Swap A ↔ B</button>
     <p id="compare-message" class="summary-status" role="status" aria-live="polite">{{ link_message }}</p>

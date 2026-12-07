@@ -1,4 +1,5 @@
 {% extends "routes/base.html" %}
+{% load tz %}
 
 {% block title %}My routes{% endblock %}
 
@@ -10,7 +11,7 @@
         <li>
           <strong>{{ route.name }}</strong>
           <span>{{ route.pickup_zone.name }} → {{ route.dropoff_zone.name }}</span>
-          <small>Saved {{ route.created_at|date:"M j, Y" }}</small>
+          <small>Saved {{ route.created_at|timezone:"America/New_York"|date:"M j, Y" }}</small>
           <div class="saved-route-actions">
             <a href="{% url 'routes:open_saved_route' route.pk %}">Open</a>
             <a href="{% url 'routes:rename_saved_route' route.pk %}">Rename</a>

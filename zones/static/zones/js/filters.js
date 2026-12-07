@@ -9,6 +9,8 @@ const clearPickupBtn = document.getElementById("clear-pickup");
 const clearDropoffBtn = document.getElementById("clear-dropoff");
 const clearSelectionBtn = document.getElementById("clear-selection");
 const sameZoneBtn = document.getElementById("same-zone-trip");
+const pickupChoose = document.getElementById("pickup-choose");
+const dropoffChoose = document.getElementById("dropoff-choose");
 
 let demandMap;
 let zonesLayer;
@@ -83,6 +85,8 @@ function updateSelectionPanel() {
 
   sameZoneBtn.hidden = !(pickupZoneId !== null && dropoffZoneId === null);
   clearSelectionBtn.hidden = pickupZoneId === null;
+  // #130: as on the map, a dropoff needs a pickup first.
+  dropoffChoose.disabled = pickupZoneId === null;
 }
 
 function styleZone(feature) {
@@ -279,6 +283,13 @@ document.addEventListener("taxiscope:map-ready", (event) => {
     const zoneId = zoneLayer.feature.properties.zone_id;
     zoneLayers.set(zoneId, zoneLayer);
     zoneLayer.on("click", () => clickZone(zoneId));
+    // #130: Enter or Space on a zone that has keyboard focus works like a click.
+    zoneLayer.on("keydown", (event) => {
+      const key = event.originalEvent.key;
+      if (key !== "Enter" && key !== " ") return;
+      event.originalEvent.preventDefault(); // Space would scroll the page
+      clickZone(zoneId);
+    });
   });
   zonesLayer.options.style = styleZone;
   zonesLayer.setStyle(styleZone);
@@ -292,6 +303,20 @@ document.addEventListener("taxiscope:map-ready", (event) => {
   clearDropoffBtn.addEventListener("click", clearDropoff);
   clearSelectionBtn.addEventListener("click", clearPickup);
   sameZoneBtn.addEventListener("click", selectSameZone);
+  // #130: "choose from list" sets the pickup (the dropoff stays) or the
+  // dropoff, then resets, as on Compare.
+  pickupChoose.addEventListener("change", () => {
+    const value = pickupChoose.value;
+    pickupChoose.value = "";
+    if (value !== "") selectRoute(Number(value), dropoffZoneId, "This zone is unavailable.");
+  });
+  dropoffChoose.addEventListener("change", () => {
+    const value = dropoffChoose.value;
+    dropoffChoose.value = "";
+    if (value !== "" && pickupZoneId !== null) {
+      selectRoute(pickupZoneId, Number(value), "This zone is unavailable.");
+    }
+  });
 
   if (document.body.dataset.savedPickup && document.body.dataset.savedDropoff) {
     selectRoute(

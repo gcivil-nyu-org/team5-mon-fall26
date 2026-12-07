@@ -10,10 +10,141 @@ Entry format:
 - Next step, and anything that is blocked
 
 ## Current sprint
+
+### 2026-12-06 — fix-140-rideshare-quote-check (bug #140, found at the testing party)
+**What changed:** the Uber/Lyft quote on a fare report is now checked like the taxi fare, against the route's usual Uber/Lyft fare at that day and hour (`rideshare_route_stats`). `reports/review.py`: `far_from_usual()` (names `taxi`, `rideshare` or both), `review_status()` built on it, `usual_rideshare_fare()`. `reports/forms.py` holds the report when either price is far; `reports/views.py` says which (`HELD_MESSAGES`). `reports/admin.py`: "Usual Uber/Lyft fare" next to the quote. Product Owner decision: check quotes. No model, migration, API or dependency change. Docs: `decisions.md` (bug #140 section).
+
+**Tests:** `RideshareQuoteReviewTests` in `reports/tests/test_fare_reports.py` (the 1/3 and 3x limits, compared with Uber/Lyft not taxi, no quote, too few trips, no row, both far, the three messages, held quote left out of the median, editing back and forth, the admin column). `manage.py test`: 1499 tests, OK (4 skipped), coverage 100%; black, flake8 and the Node tests pass.
+
+**Next step:** PR into `develop`; teammate review. Close #140 by hand after the merge.
+
+### 2026-12-06 — fix-149a-dst-fare-report, part (a) (bug #149; stacked on fix-149-midnight-dst, PR #165)
+**What changed:** `NycDateTimeField.to_python` (`reports/forms.py`) reads the typed time as New York time itself: on the night the clocks go back, 1:00–1:59 AM is the first (daylight-time) one; on the night they go forward, 2:00–2:59 AM is refused with a plain message (`TIME_SKIPPED`). Returned in UTC. The field is shared with ride posts (`rides/forms.py`), so their departure time gets the same fix. No model, migration, API or dependency change. Docs: `decisions.md` (bug #149 section).
+
+**Tests:** `ClockChangeTests` in `reports/tests/test_fare_reports.py` (an ordinary evening time, the repeated 1:30 AM, 2:30 AM after the repeat, the skipped 2:30 AM and its message, empty and bad values, a report for 1:30 AM on Nov 1 saves). `manage.py test`: 1497 tests, OK (4 skipped); black, flake8 and the Node tests pass.
+
+**Next step:** PR into `fix-149-midnight-dst` (GitHub moves it to `develop` when #165 is merged), with "Closes #149" noted for a manual close. Then #140 (Product Owner decision first).
+
+### 2026-12-06 — fix-149-midnight-dst, parts (b) and (c) (bug #149, found at the testing party)
+**What changed:**
+- (c) My routes and My comparisons show the "Saved" date in New York time (`|timezone:"America/New_York"`), so a save at 9:41 PM no longer shows tomorrow's date.
+- (b) A day-plan trip whose leave time is earlier than (or the same as) the one before it is the next day, and now uses that day's numbers. `routes/planning.py` gains `leg_day_offsets()`; `day_plan_legs()` uses it for `route_stats` and `route_windows` and adds `day_offset`, `day` and `day_name` to each leg, and `day_plan_calendar()` dates the events from the same offsets. The page shows "(next day, Saturday)" on such a trip, and its Best and Worst lines name its own day. The out-of-order warning stays, and now ends "It is counted as the next day."
+- No model, migration, API or dependency change. Docs: `decisions.md` (bug #149 section).
+
+**Tests:** `AfterMidnightLegTests` in `routes/tests/test_day_plans.py` (each leg's day, next-day stats and windows, Sunday to Monday, the page text, the calendar description); one "Saved" date test each in `test_manage_saved_routes.py` and `test_saved_comparisons.py`. `manage.py test`: 1490 tests, OK (4 skipped); black, flake8 and the Node tests pass.
+
+**Next step:** part (a), the 1:30 AM fare report on the clock-change night, after #126 is merged (both change `reports/forms.py`). Then #140 (Product Owner decision first).
+
+### 2026-12-06 — fix-153-phone-header-long-names (bug #153, found at the testing party; built on fix-125)
+**What changed:** CSS only. `accounts/css/site-header.css`: at 600px and below the header wraps under the title on inner pages; on the map and Compare (`site-header--one-row`, set in `_site_header.html`) it stays one row and the links scroll sideways inside it; long emails end in "…". `routes/css/routes.css`: `.routes-page` breaks words longer than the card. `zones/css/map.css`: the selection card does the same, and at phone width it no longer ends 29px past the screen. No model, migration, API or dependency change.
+- Docs: `decisions.md` (bug #153 section).
+
+**Tests:** `accounts/tests/test_site_header.py` gains `PhoneWidthTests` (the one-row class only on the map and Compare; the CSS rules the fix relies on). `manage.py test`: 1481 tests, OK (4 skipped); black, flake8 and the Node tests pass. Checked in Chrome at 390 x 844 and 1280 x 800, signed in with a 60-character email and 50-character names: no page scrolls sideways; on the map the last link (Sign out) is reachable by scrolling the header.
+
+**Next step:** PR into `develop` with "Closes #153" after #125 is merged (this branch contains #125's commit); teammate review. Check on a real phone on Integration.
+
+### 2026-12-06 — fix-125-shared-header (bug #125, found at the testing party)
+**What changed:** one header for every page, `accounts/templates/accounts/_site_header.html` (styles: `accounts/static/accounts/css/site-header.css`), included by `zones/map.html`, `zones/compare.html`, `routes/base.html` and `accounts/base.html` in place of their four copies. Same links in the same order everywhere (Compare, Routes, Plans, Day plans, Comparisons, Fare reports, Shared rides, My rides, Admin for staff), then the own email and Sign out, or Sign in and Sign up. The old header rules in `map.css`, `routes.css` and `accounts.css` are removed. No model, migration, API or dependency change.
+- Docs: `decisions.md` (bug #125 section; the US22 "header in two templates" and US23 "Comparisons not in the map header" notes are marked as changed).
+
+**Tests:** new `accounts/tests/test_site_header.py` (same links on the map, Compare, saved-item, fare-report, ride and account pages, signed in and out; Sign out from an inner page; title and Compare / Back to map). Changed on purpose: the map now links to My comparisons (`test_saved_comparisons.py`), the account page links to My routes (`test_manage_saved_routes.py`), and the compare page's header class (`test_compare_page.py`). `manage.py test`: 1478 tests, OK (4 skipped); black, flake8 and the Node tests pass. Checked in Chrome at 1280 px: one line, no sideways scroll.
+
+**Next step:** PR into `develop` with "Closes #125"; teammate review. Merge before #130 (Person 1, `map.html`). Then #153 (phone width) on top of it.
 - Sprint goal: TBD (set by the Product Owner)
 - Milestone: TBD
 
 ## Log
+
+### 2026-12-06 — fix-127-now-fills-form (bug #127, found at the testing party)
+**What changed:**
+- `routes/static/routes/js/cheapest.js`: "Now" fills Day and Start time with the New York day and time it uses.
+- `zones/templates/zones/map.html`: the cheapest-hour Start time takes any minute (`step="60"`); `routes/views.py` docstring updated.
+- Docs: `decisions.md` (bug #127 section).
+
+**Decisions made (also in `decisions.md`):** fill the form rather than clear the result; any minute only for the cheapest-hour picker.
+
+**Tests:** 2 new tests in `zones/tests/cheapest.test.js` (Now fills the form and keeps the result; Find after Now asks for the same time), both failing on develop; `routes/tests/test_cheapest.py` checks `step="60"`. Checked in Chrome: Friday 22:00 → Now shows today and the current New York time, the form is valid, and Find sends the same request.
+
+**Next step:** PR into `develop` with "Fixes #127", built on #130 (merge #130 first).
+
+### 2026-12-06 — fix-130-keyboard-zone-select (bug #130, found at the testing party)
+**What changed:**
+- `zones/templates/zones/map.html`, `zones/static/zones/css/map.css`: "or choose pickup from list" and "or choose dropoff from list" menus under the Pickup and Dropoff rows (`#pickup-choose`, `#dropoff-choose`, class `zone-choose`).
+- `zones/views.py`: `zone_choices()` (zones on the map, borough then name) used by the map and Compare views.
+- `zones/static/zones/js/filters.js`: the menus select zones through `selectRoute()` and reset; the dropoff menu is disabled without a pickup; Enter or Space on a focused zone calls `clickZone()`.
+- `zones/static/zones/js/map.js`: the #143 name-box guard keeps the box of the zone with keyboard focus.
+- Docs: `decisions.md` (bug #130 section).
+
+**Decisions made (also in `decisions.md`):** lists and keys, not one of them; one shared zone list for the map and Compare.
+
+**Tests:** new `KeyboardZoneListTests` in `zones/tests/test_zone_selection.py`; 6 new tests in `zones/tests/select_route.test.js` (lists, Enter/Space, other keys, a day plan stop); 1 new test in `zones/tests/map_hover.test.js` (focus keeps the name box). The new tests fail on develop. 1485 Django tests OK (4 skipped), coverage 100%, 205 Node tests OK, black and flake8 pass. Checked in Chrome: Tab reaches a zone and shows its name box, Enter sets the pickup, Space the dropoff, both lists work, mouse hover and click unchanged.
+
+**Next step:** PR into `develop` with "Fixes #130". When #126 lands, its label helper goes into `zone_choices()` / the two templates. Then #127.
+
+### 2026-12-04 — fix-152-line-break-length (bug #152, found at the testing party)
+**What changed:**
+- `rides/forms.py`: new `MultilineField` (a `CharField` that turns `\r\n` and `\r` into `\n` before the length check). Used by the ride note (post and edit), the message and the content report note. Limits and messages unchanged.
+- New `rides/tests/test_line_breaks.py`: the issue's message (10 lines of 49 + "!") and report note (10 lines of 29); text exactly at each limit with `\r\n` line breaks is accepted and stored with `\n`; one character over is refused with the field's message; a lone `\r` becomes `\n`.
+- Docs: `decisions.md` (bug #152 section).
+
+**Decisions made (also in `decisions.md`):** normalize on the server (not in the browser), store the normalized text, use the field for every future textarea with a limit. Fare reports have no free-text field, so `reports/forms.py` (being changed for #149 and #140) is untouched.
+
+**Tests:** 10 of the 12 new tests fail before the fix (the "one over" cases already passed). 1464 Django tests OK (4 skipped), coverage 100%, 198 Node tests OK, black and flake8 pass.
+
+**Next step:** PR into `develop` with "Closes #152"; teammate review. After merge, repeat the issue's steps on Integration.
+### 2026-12-07 — fix-150-contact-and-lookalike-names (bug #150, found at the testing party)
+**What changed:**
+- `rides/forms.py`: `contains_contact_details(text)` (used by the post and edit forms): phone numbers may also be written with `/`, `_` or `\` between digits (`PHONE_SEPARATORS`); email addresses written with spaces around `@`, `(at)`/`[at]`/`{at}`, or "at ... dot ..." are refused when they end in a common ending (`EMAIL_ENDINGS`).
+- `accounts/forms.py`: display names that differ only in capitals, spaces, dots, dashes and underscores (`NAME_IGNORED_CHARACTERS`, `name_key`) count as taken.
+- Tests: new `rides/tests/test_note_contact.py` (the issue's notes, other separators, written-out emails, ordinary notes that must stay allowed, the edit page); `accounts/tests/test_display_name.py` (look-alike names taken, punctuation in the existing name ignored, different names free, own name re-punctuated).
+- Docs: `decisions.md` (bug #150 section, notes on the US30 and US31 decisions).
+
+**Decisions made (also in `decisions.md`):** chosen by Shyam, PO to confirm: how strict the contact check is, and that punctuation-only differences make the same display name. Form check only for names (no migration).
+
+**Tests:** the new cases fail before the fix (12 name cases; the note tests can't import the new check, and the old rules miss every new format). 1537 Django tests OK (4 skipped), coverage 100%, 207 Node tests OK, black and flake8 pass.
+
+**Next step:** PO to confirm both choices. PR into `develop` with "Closes #150".
+
+### 2026-12-07 — fix-135-full-posts-count (bug #135, found at the testing party)
+**What changed:**
+- `rides/forms.py`: `open_posts()` counts the owner's open **and full** posts that haven't departed (`COUNTED_TOWARDS_LIMIT`), so a full post that reopens can't take an owner past 3 open. The limit message now says "(open or full)" and mentions closing or deleting.
+- Tests: new `rides/tests/test_post_limit.py` (the issue's steps end to end, full posts count, departed/closed/deleted/removed don't, a full post departing or being closed frees its place, the locked recount, a rider withdrawing from a full post); one test in `test_post_ride.py` now uses an expired full post (full posts used to be excluded).
+- Docs: `decisions.md` (bug #135 section, notes on the US31 decisions).
+
+**Decisions made (also in `decisions.md`):** chosen by Shyam, PO to confirm: full posts count towards the limit of 3.
+
+**Tests:** 7 of the 8 new tests fail before the fix (the "don't count" edge case passes both ways). 1536 Django tests OK (4 skipped), coverage 100%, 207 Node tests OK, black and flake8 pass.
+
+**Next step:** PO to confirm. PR into `develop` with "Closes #135"; may need a rebase after #150's PR (#171), which also changes `rides/forms.py`.
+
+### 2026-12-04 — fix-141-reserved-display-names, review change (bug #141, PR #159)
+**What changed:** `is_reserved` no longer joins any neighbouring words, which refused "Mo D". Only a run of single letters is joined ("A.D.M.I.N", "A D M I N" are still refused); the site's name is still refused across words ("Taxi Scope"). New tests: short two-word names ("Mo D", "Ad Min", "Sup Port", "Sys Tem") and single letters next to a longer word ("A Dmin") are allowed; more single-letter cases are refused ("A D M I N", "Team M.O.D", "S.T.A.F.F.S"). `decisions.md` bug #141 section updated (the "Mo D" known edge is gone).
+
+**Tests:** the new allowed-name tests fail on the previous rule (11 cases) and pass now. 1460 Django tests OK (4 skipped), coverage 100%, 198 Node tests OK, black and flake8 pass, run against the local Docker database (`taxiscope-db`).
+
+### 2026-12-04 — fix-141-reserved-display-names (bug #141, found at the testing party)
+**What changed:**
+- `accounts/forms.py`: `is_reserved(name)` replaces the exact-match check. A display name is refused ("That name is reserved. Choose another one.", unchanged) when it contains a reserved word as a whole word, ignoring capitals and splitting at spaces, dots, dashes, underscores, capitals and digits, also spread over neighbouring words ("Taxi Scope") or plural ("Admins"); "taxiscope" is refused anywhere. `RESERVED_NAMES` is now `RESERVED_WORDS` (+ `SITE_NAME`).
+- `accounts/tests/test_display_name.py`: names with a reserved word (the issue's "TaxiScope Support" and "Admin Team"), with separators and digits, split by capitals or separators, the site's name inside a word, ordinary names that must stay allowed ("Badminton Fan", "Stafford", "Supporter"), and the issue's steps on `/accounts/display-name/`.
+- Docs: `decisions.md` (bug #141 section, note on the US30 reserved names).
+
+**Decisions made (also in `decisions.md`):** whole words (not substrings) so ordinary names pass; the site's name anywhere; names saved before the fix are left alone.
+
+**Tests:** the new tests fail on the old check (38 failing cases) and pass now. 1458 Django tests OK (4 skipped), coverage 100%, 198 Node tests OK, black and flake8 pass.
+
+**Next step:** PR into `develop` with "Closes #141"; teammate review. After merge, check on Integration; existing staff-like names (if any) on Production can be renamed in the admin.
+
+### 2026-11-28 — fix-143-map-hover (bug #143, found at the testing party)
+**What changed:**
+- `zones/static/zones/js/map.js`: the hover outline is drawn in its own non-clickable pane (`hoverPane`) instead of restyling the zone and calling `bringToFront()`; only one zone is hovered at a time (hovering a new zone clears the old outline and tooltip; leaving the map clears the hover); a name box Leaflet opens for any other zone (it opens them late when a map drag ends) is closed on `tooltipopen`.
+- New `zones/tests/map_hover.test.js` (8 tests: one outline and name box at a time, leaving clears them, a missed `mouseout` leaves nothing stuck, a name box opened late for another zone or with no zone hovered is closed, clicking the hovered zone keeps its box, leaving the map clears the hover, a late `mouseout` from an old zone is ignored).
+- Docs: `decisions.md` (bug #143 section).
+
+**Decisions made (also in `decisions.md`):** fix the cause (no DOM move on hover) and also track the single hovered zone, rather than only removing `bringToFront()`; also close any name box Leaflet opens for a zone that isn't hovered (the after-drag case).
+
+**Tests:** 198 Node tests OK (the new hover tests fail on the old `map.js`, and the two late-box tests fail without the `tooltipopen` guard). Checked in the browser: hover sweeps leave nothing open; a name box opened for a non-hovered zone closes at once. No Python changes.
+
+**Next step:** check in Chrome locally (issue's steps: Thursday 2:00, sweep Manhattan → Queens → Bronx → Brooklyn → water; also drag the map across zones; pickup/dropoff borders still show; `/compare` still works), then open the PR into `develop` with "Fixes #143". After merge, check on Integration, then on Production after the next release, and comment on the issue for Team 1.
 
 ### 2026-11-18 — us42-zone-names (US42 #116, stacked on US41 #115)
 **What changed:**

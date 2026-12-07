@@ -6,21 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Routes{% endblock %} | TaxiScope NYC</title>
   <link rel="stylesheet" href="{% static 'routes/css/routes.css' %}">
+  <link rel="stylesheet" href="{% static 'accounts/css/site-header.css' %}">
 </head>
 <body>
-  <header>
-    <a class="home-link" href="{% url 'zones:map' %}">TaxiScope NYC</a>
-    <nav class="routes-nav" aria-label="Saved items">
-      <a href="{% url 'routes:my_routes' %}">Routes</a>
-      <a href="{% url 'routes:my_plans' %}">Plans</a>
-      <a href="{% url 'routes:my_day_plans' %}">Day plans</a>
-      <a href="{% url 'routes:my_comparisons' %}">Comparisons</a>
-      <a href="{% url 'reports:my_reports' %}">Fare reports</a>
-      <a href="{% url 'rides:find_rides' %}">Shared rides</a>
-      {% include "rides/_nav_link.html" %}
-      {% include "accounts/_admin_link.html" %}
-    </nav>
-  </header>
+  {% include "accounts/_site_header.html" %}
   <main class="routes-page">
     {% if messages %}
       <ul class="messages">
