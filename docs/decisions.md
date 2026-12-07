@@ -644,3 +644,10 @@ Found at the testing party (Team 3). Front end only; no model, migration, API or
 - **Now fills the form:** "Now" writes the New York day and time it used into Day and Start time, so the form matches the result and the plan a rider saves. Setting the fields from code fires no change or input event, so the result Now just loaded stays on screen.
 - **Any minute:** the Start time picker of "Cheapest in the next 3 hours" takes any minute (`step="60"`, was 15-minute steps). Otherwise the exact time Now fills in (e.g. 16:08) would make the form invalid, and "Find the cheapest hour" would do nothing. `/api/routes/cheapest` already accepted any HH:MM. The Arrive by picker keeps its 15-minute steps.
 
+## Our choices (dates around midnight, bug #149 parts b and c, 2026-12-06)
+
+Found at the testing party (Team 4, production). Part (a), the fare report for 1:30 AM on the night the clocks go back, is not done yet: it waits for #126 (same file, `reports/forms.py`). No model, migration, API or dependency change.
+- **(c) "Saved" dates are New York dates** on My routes and My comparisons, like the rest of the app (fare reports, rides). The database still stores UTC.
+- **(b) A day-plan trip after midnight uses the next day's numbers.** The rule is the one the calendar file already used (US21 part 2): a leave time earlier than or the same as the previous trip's is the next day, and the trips after it follow. `leg_day_offsets()` in `routes/planning.py` is now the one place for it, used by the statistics, the page and the calendar file, so they can't disagree. Sunday after midnight is Monday.
+- **The out-of-order warning stays** (US20: the rider may have meant it, or made a typo), and now says how the trip is counted: "… is before Midtown East (22:00). It is counted as the next day." The trip's heading also says "(next day, Saturday)", and its Best and Worst lines name that day.
+
