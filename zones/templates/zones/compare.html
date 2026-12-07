@@ -39,7 +39,7 @@
     </div>
     <select id="a-choose" class="compare-choose" aria-label="Choose zone A from a list">
       <option value="">or choose from list</option>
-      {% for zone in zone_choices %}<option value="{{ zone.zone_id }}">{{ zone.borough }}: {{ zone.name }}</option>{% endfor %}
+      {% for zone_id, label in zone_choices %}<option value="{{ zone_id }}">{{ label }}</option>{% endfor %}
     </select>
     <div class="selection-row">
       <span class="selection-label compare-label-b">B <span aria-hidden="true">●</span></span>
@@ -48,7 +48,7 @@
     </div>
     <select id="b-choose" class="compare-choose" aria-label="Choose zone B from a list">
       <option value="">or choose from list</option>
-      {% for zone in zone_choices %}<option value="{{ zone.zone_id }}">{{ zone.borough }}: {{ zone.name }}</option>{% endfor %}
+      {% for zone_id, label in zone_choices %}<option value="{{ zone_id }}">{{ label }}</option>{% endfor %}
     </select>
     <button type="button" id="swap-zones" class="compare-swap" hidden>Swap A ↔ B</button>
     <p id="compare-message" class="summary-status" role="status" aria-live="polite">{{ link_message }}</p>

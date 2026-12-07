@@ -630,12 +630,17 @@ Found at the testing party (Team 4, production, 390 x 844): on inner pages the h
 - **Also fixed:** at phone width the map's and Compare's selection card ended 29px past the screen (50px from the left, plus a width of the screen minus 48px, plus padding), which also scrolled those pages sideways. Below 600px it is now `box-sizing: border-box` and 60px narrower than the screen.
 - **Not changed:** the 50-character name limit, and the plan detail page (already fine).
 
+## Our choices (zone ID on repeated names in dropdowns, bug #126, 2026-12-06)
+
+Found at the testing party (Team 3): "Corona" appeared twice and "Governor's Island/Ellis Island/Liberty Island" appeared three times in zone dropdowns with no way to tell them apart. Shared helper in `zones/views.py`; no model, migration, API or dependency change.
+- **Shared helper:** `map_zones`, `zone_choice_labels`, `map_zone_choices` and `configure_zone_fields` in `zones/views.py` supply the map zones (`1..263`, ordered by borough, name, then `zone_id`) and compute labels dynamically from the current `Zone` rows. Used by the map and Compare (`zones/views.py` and their templates), Day plan "Add stop" (`routes/forms.py`), Fare report (`reports/forms.py`), and Post/Find a shared ride (`rides/forms.py`).
+- **Format:** unique zone names keep their existing labels (`Name (Borough)` or `Borough: Name`). When a zone name appears more than once, its `zone_id` is added (`Name (Borough, #id)` or `Borough: Name (#id)`). Dynamic counting also handles any duplicate names created later in the admin (US42).
 ## Our choices (keyboard users can't select a zone, bug #130, 2026-12-06)
 
 Found at the testing party (Team 2, Chrome). Front end plus one view helper; no model, migration, API or dependency change.
 - **Two ways, both kept:** Pickup and Dropoff "choose from list" menus in the selection card (the main fix, as on Compare), and Enter or Space on a zone that has keyboard focus works like a click (Chrome already lets Tab reach the zone shapes, which is what the report tried). The key handler goes through `clickZone()`, so while a day plan waits for a stop, Enter adds that stop.
 - **Lists:** "or choose pickup from list" sets the pickup and keeps the dropoff; "or choose dropoff from list" sets the dropoff and is disabled until there is a pickup, like the map. Both reset after a pick, as on Compare, and reuse `selectRoute()`. Labels are "Borough: Name", the same as Compare.
-- **One list of zones:** `zone_choices()` in `zones/views.py` now feeds both the map and Compare, so #126 (repeated names in zone lists) changes one place.
+- **One list of zones:** `map_zone_choices()` in `zones/views.py` feeds both the map and Compare and adds IDs to repeated names (#126).
 - **Name box on focus:** the #143 guard closed every name box Leaflet opened for a zone that wasn't hovered, which also closed the box Leaflet opens when a zone gets keyboard focus. The guard now also keeps the box of the zone that has focus (Leaflet closes it on blur).
 
 ## Our choices ("Now" leaves the old day and time in the form, bug #127, 2026-12-06)

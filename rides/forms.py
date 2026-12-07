@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from reports.forms import NycDateTimeField
 from zones.models import Zone
-from zones.views import NYC_TZ, shape_zone_ids
+from zones.views import NYC_TZ, configure_zone_fields
 
 from .models import (
     MAX_OPEN_POSTS,
@@ -126,14 +126,7 @@ class RidePostForm(forms.ModelForm):
         self.now = now or timezone.now()
         super().__init__(*args, **kwargs)
         if "pickup_zone" in self.fields:
-            on_map = Zone.objects.filter(zone_id__in=shape_zone_ids()).order_by(
-                "borough", "name"
-            )
-            for name in ("pickup_zone", "dropoff_zone"):
-                self.fields[name].queryset = on_map
-                self.fields[name].label_from_instance = (
-                    lambda zone: f"{zone.name} ({zone.borough})"
-                )
+            configure_zone_fields(self, "pickup_zone", "dropoff_zone")
         self.fields["departure_at"].widget.attrs.update(
             {
                 "step": str(STEP_MINUTES * 60),
@@ -277,20 +270,16 @@ class RideSearchForm(forms.Form):
     def __init__(self, *args, now=None, **kwargs):
         self.now = now or timezone.now()
         super().__init__(*args, **kwargs)
-        on_map = Zone.objects.filter(zone_id__in=shape_zone_ids()).order_by(
-            "borough", "name"
-        )
         # "from" and "to" match the other pages' links (?from=&to=).
         zones = {}
         for name, label in (("from", "Pickup zone"), ("to", "Dropoff zone")):
-            field = forms.ModelChoiceField(
-                queryset=on_map,
+            zones[name] = forms.ModelChoiceField(
+                queryset=Zone.objects.none(),
                 label=label,
                 error_messages={"required": f"Choose a {label.lower()}."},
             )
-            field.label_from_instance = lambda zone: f"{zone.name} ({zone.borough})"
-            zones[name] = field
         self.fields = {**zones, **self.fields}
+        configure_zone_fields(self, "from", "to")
         today = self.today()
         self.fields["date"].widget.attrs.update(
             {
