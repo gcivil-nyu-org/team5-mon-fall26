@@ -61,8 +61,39 @@ EDIT_UNAVAILABLE = "Only an open, upcoming ride can be edited."
 
 # Contact details riders might put in the note by mistake: an email address,
 # or a phone number (10 or more digits, with or without separators).
+# Bug #150: how strict these are was chosen by Shyam, PO to confirm; see
+# docs/decisions.md. Change the two constants to make them looser or stricter.
+# Characters that may sit between the digits of a phone number. Not ":" or
+# ",", so a list of times ("10:30, 11:45, 12:15") stays allowed.
+PHONE_SEPARATORS = r"\s().+/_\\-"
+# Endings an email address written out with spaces, "(at)" or "dot" must
+# have, so ordinary words around "at" aren't taken for one.
+EMAIL_ENDINGS = "com|net|org|edu|gov|io|co|us|uk|ca|me|info|biz|app|dev|ai|ly|nyc"
 EMAIL_IN_TEXT = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
-PHONE_IN_TEXT = re.compile(r"(?:\d[\s().+-]*){10,}")
+PHONE_IN_TEXT = re.compile(rf"(?:\d[{PHONE_SEPARATORS}]*){{10,}}")
+_LOCAL = r"[a-z0-9._%+-]+"
+_BRACKETED = r"\s*[(\[{{]\s*{word}\s*[)\]}}]\s*"
+_DOT = rf"(?:\s*\.\s*|\s+dot\s+|{_BRACKETED.format(word='dot')})"
+_DOMAIN = rf"[a-z0-9-]+(?:{_DOT}[a-z0-9-]+)*?{_DOT}(?:{EMAIL_ENDINGS})\b"
+# "@" with spaces around it, or "(at)", "[at]", "{at}": "qa.rider @ gmail.com".
+WRITTEN_EMAIL = re.compile(
+    rf"{_LOCAL}(?:\s*@\s*|{_BRACKETED.format(word='at')}){_DOMAIN}", re.IGNORECASE
+)
+# A plain "at" only with a spelled-out "dot" ("qa.rider at gmail dot com"),
+# so "Looking at Uber.com prices" is fine.
+SPELLED_EMAIL = re.compile(
+    rf"{_LOCAL}\s+at\s+[a-z0-9-]+(?:\s+dot\s+|{_BRACKETED.format(word='dot')})"
+    rf"(?:[a-z0-9-]+{_DOT})*(?:{EMAIL_ENDINGS})\b",
+    re.IGNORECASE,
+)
+
+
+def contains_contact_details(text):
+    """True if the text has an email address or a phone number in it."""
+    return any(
+        pattern.search(text)
+        for pattern in (EMAIL_IN_TEXT, WRITTEN_EMAIL, SPELLED_EMAIL, PHONE_IN_TEXT)
+    )
 
 
 def _quarter_floor(moment):
@@ -160,7 +191,7 @@ class RidePostForm(forms.ModelForm):
 
     def clean_note(self):
         note = self.cleaned_data["note"]
-        if EMAIL_IN_TEXT.search(note) or PHONE_IN_TEXT.search(note):
+        if contains_contact_details(note):
             raise forms.ValidationError(NOTE_CONTACT)
         return note
 

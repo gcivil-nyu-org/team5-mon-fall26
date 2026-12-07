@@ -6,6 +6,8 @@ from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.auth.forms import AuthenticationForm, UsernameField
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Value
+from django.db.models.functions import Lower, Replace
 
 from .models import DISPLAY_NAME_MAX_LENGTH, Profile
 
@@ -226,6 +228,28 @@ def is_reserved(name):
     )
 
 
+# Bug #150: names that differ only in these characters (and in capitals) are
+# the same name, so "Tester Four." can't pass as another rider's "Tester
+# Four". Chosen by Shyam, PO to confirm; see docs/decisions.md.
+NAME_IGNORED_CHARACTERS = " ._-"
+
+
+def name_key(name):
+    """The name as compared with other riders' names."""
+    key = name.lower()
+    for character in NAME_IGNORED_CHARACTERS:
+        key = key.replace(character, "")
+    return key
+
+
+def name_key_expression():
+    """name_key() of Profile.display_name, worked out in the database."""
+    expression = Lower("display_name")
+    for character in NAME_IGNORED_CHARACTERS:
+        expression = Replace(expression, Value(character), Value(""))
+    return expression
+
+
 class DisplayNameForm(forms.Form):
     """US30 #92: the name other riders see, set and changed on My account."""
 
@@ -263,8 +287,10 @@ class DisplayNameForm(forms.Form):
             raise forms.ValidationError(NAME_RESERVED)
         if name.lower() == self.user.email.split("@")[0].lower():
             raise forms.ValidationError(NAME_IS_EMAIL_START)
-        taken = Profile.objects.filter(display_name__iexact=name).exclude(
-            user=self.user
+        taken = (
+            Profile.objects.annotate(key=name_key_expression())
+            .filter(key=name_key(name))
+            .exclude(user=self.user)
         )
         if taken.exists():
             raise forms.ValidationError(NAME_TAKEN)

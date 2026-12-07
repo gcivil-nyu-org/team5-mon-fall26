@@ -92,6 +92,19 @@ Entry format:
 **Tests:** 10 of the 12 new tests fail before the fix (the "one over" cases already passed). 1464 Django tests OK (4 skipped), coverage 100%, 198 Node tests OK, black and flake8 pass.
 
 **Next step:** PR into `develop` with "Closes #152"; teammate review. After merge, repeat the issue's steps on Integration.
+### 2026-12-07 — fix-150-contact-and-lookalike-names (bug #150, found at the testing party)
+**What changed:**
+- `rides/forms.py`: `contains_contact_details(text)` (used by the post and edit forms): phone numbers may also be written with `/`, `_` or `\` between digits (`PHONE_SEPARATORS`); email addresses written with spaces around `@`, `(at)`/`[at]`/`{at}`, or "at ... dot ..." are refused when they end in a common ending (`EMAIL_ENDINGS`).
+- `accounts/forms.py`: display names that differ only in capitals, spaces, dots, dashes and underscores (`NAME_IGNORED_CHARACTERS`, `name_key`) count as taken.
+- Tests: new `rides/tests/test_note_contact.py` (the issue's notes, other separators, written-out emails, ordinary notes that must stay allowed, the edit page); `accounts/tests/test_display_name.py` (look-alike names taken, punctuation in the existing name ignored, different names free, own name re-punctuated).
+- Docs: `decisions.md` (bug #150 section, notes on the US30 and US31 decisions).
+
+**Decisions made (also in `decisions.md`):** chosen by Shyam, PO to confirm: how strict the contact check is, and that punctuation-only differences make the same display name. Form check only for names (no migration).
+
+**Tests:** the new cases fail before the fix (12 name cases; the note tests can't import the new check, and the old rules miss every new format). 1537 Django tests OK (4 skipped), coverage 100%, 207 Node tests OK, black and flake8 pass.
+
+**Next step:** PO to confirm both choices. PR into `develop` with "Closes #150".
+
 ### 2026-12-07 — fix-135-full-posts-count (bug #135, found at the testing party)
 **What changed:**
 - `rides/forms.py`: `open_posts()` counts the owner's open **and full** posts that haven't departed (`COUNTED_TOWARDS_LIMIT`), so a full post that reopens can't take an owner past 3 open. The limit message now says "(open or full)" and mentions closing or deleting.
