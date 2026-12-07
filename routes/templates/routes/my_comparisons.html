@@ -1,4 +1,5 @@
 {% extends "routes/base.html" %}
+{% load tz %}
 
 {% block title %}My comparisons{% endblock %}
 
@@ -10,7 +11,7 @@
         <li>
           <strong>{{ comparison.name }}</strong>
           <span>A: {{ comparison.zone_a.name }} · B: {{ comparison.zone_b.name }}</span>
-          <small>Saved {{ comparison.created_at|date:"M j, Y" }}</small>
+          <small>Saved {{ comparison.created_at|timezone:"America/New_York"|date:"M j, Y" }}</small>
           <div class="saved-route-actions">
             <a href="{% url 'routes:open_comparison' comparison.pk %}">Open</a>
             <a href="{% url 'routes:rename_comparison' comparison.pk %}">Rename</a>

@@ -1,6 +1,6 @@
 """US20 #49: multi-stop day plans (Pass A: save, list and view)."""
 
-from datetime import time
+from datetime import datetime, time
 from decimal import Decimal
 from io import StringIO
 from unittest.mock import patch
@@ -15,10 +15,11 @@ from accounts.checks import cascade_errors
 from routes.day_plans import create_day_plan, out_of_order_warning
 from routes.forms import DayPlanForm
 from routes.models import DayPlan, DayPlanStop
-from routes.planning import day_plan_legs
+from routes.planning import day_plan_calendar, day_plan_legs
+from routes.calendar import NYC_TZ
 from zones.models import RouteHourStats, Zone
 
-MONDAY, SATURDAY = 0, 5
+MONDAY, FRIDAY, SATURDAY, SUNDAY = 0, 4, 5, 6
 BROOKLYN_HEIGHTS, MIDTOWN_CENTER, TIMES_SQ, BATTERY_PARK = 33, 161, 230, 12
 
 
@@ -255,7 +256,7 @@ class DayPlanModelTests(DayPlanTestCase):
         self.assertEqual(
             out_of_order_warning(stops),
             "Leave times are not in order: Midtown Center (07:30) is before "
-            "Brooklyn Heights (08:00).",
+            "Brooklyn Heights (08:00). It is counted as the next day.",
         )
         stops[1].leave_time = time(8, 0)
         self.assertIn("is the same as", out_of_order_warning(stops))
@@ -477,3 +478,83 @@ class MapDayPlanTests(DayPlanTestCase):
                     self.client.get(url),
                     f'<a href="{reverse("routes:my_day_plans")}">Day plans</a>',
                 )
+
+
+class AfterMidnightLegTests(DayPlanTestCase):
+    """#149 (b): a leave time before the previous one is the next day, so its
+    trip uses the next day's numbers (as the calendar file already dates it)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        # Friday: Brooklyn Heights 22:00 → Midtown Center 00:30 → Times Sq.
+        cls.late = cls.make_plan(
+            cls.user,
+            "Late Friday",
+            [BROOKLYN_HEIGHTS, MIDTOWN_CENTER, TIMES_SQ],
+            [time(22, 0), time(0, 30)],
+            day=FRIDAY,
+        )
+
+    def legs(self):
+        return day_plan_legs(self.late, list(self.late.stops.select_related("zone")))
+
+    def test_each_leg_has_its_own_day(self):
+        self.assertEqual([leg["day"] for leg in self.legs()], [FRIDAY, SATURDAY])
+
+    def test_after_midnight_leg_uses_the_next_days_stats(self):
+        self.stats(MIDTOWN_CENTER, TIMES_SQ, 0, fare="14.07", duration=6.1, day=FRIDAY)
+        self.stats(
+            MIDTOWN_CENTER, TIMES_SQ, 0, fare="14.86", duration=7.0, day=SATURDAY
+        )
+        stats = self.legs()[1]["stats"]
+        self.assertEqual(stats["fare_avg"], Decimal("14.86"))
+        self.assertEqual(stats["avg_duration_min"], 7.0)
+
+    def test_after_midnight_leg_uses_the_next_days_windows(self):
+        for hour in (6, 12, 18):
+            self.stats(MIDTOWN_CENTER, TIMES_SQ, hour, day=SATURDAY)
+        self.assertTrue(self.legs()[1]["windows"]["enough_data"])
+        self.assertFalse(self.legs()[0]["windows"]["enough_data"])
+
+    def test_week_wraps_from_sunday_to_monday(self):
+        plan = self.make_plan(
+            self.user,
+            "Late Sunday",
+            [BROOKLYN_HEIGHTS, MIDTOWN_CENTER, TIMES_SQ],
+            [time(23, 0), time(1, 0)],
+            day=SUNDAY,
+        )
+        legs = day_plan_legs(plan, list(plan.stops.select_related("zone")))
+        self.assertEqual([leg["day"] for leg in legs], [SUNDAY, MONDAY])
+
+    def test_same_day_plan_keeps_the_plan_day(self):
+        legs = day_plan_legs(self.plan, list(self.plan.stops.select_related("zone")))
+        self.assertEqual([leg["day"] for leg in legs], [MONDAY, MONDAY])
+
+    def test_page_names_the_next_day(self):
+        page = self.client.get(self.url("open_day_plan", self.late))
+        self.assertContains(
+            page, "1. Brooklyn Heights → Midtown Center, leave 22:00</h3>", html=False
+        )
+        self.assertContains(
+            page,
+            "2. Midtown Center → Times Sq/Theatre District, leave 00:30 "
+            "(next day, Saturday)",
+        )
+        self.assertContains(page, "Best time on Friday")
+        self.assertContains(page, "Best time on Saturday")
+        self.assertContains(page, "Worst time on Saturday")
+        self.assertContains(page, "It is counted as the next day.")
+
+    def test_calendar_description_uses_the_next_days_numbers(self):
+        self.stats(MIDTOWN_CENTER, TIMES_SQ, 0, fare="14.07", duration=6.1, day=FRIDAY)
+        self.stats(
+            MIDTOWN_CENTER, TIMES_SQ, 0, fare="14.86", duration=7.0, day=SATURDAY
+        )
+        now = datetime(2026, 11, 20, 12, 0, tzinfo=NYC_TZ)  # Friday noon
+        stops = list(self.late.stops.select_related("zone"))
+        second = day_plan_calendar(self.late, stops, now)["events"][1]
+        self.assertEqual(second.start, datetime(2026, 11, 21, 0, 30, tzinfo=NYC_TZ))
+        self.assertIn("Typical journey time: 7.0 min", second.description)
+        self.assertIn("Typical fare before tip: $14.86", second.description)

@@ -654,3 +654,14 @@ Found at the testing party (Team 1, production): a report with a normal taxi far
 - **Admin (US44):** a "Usual Uber/Lyft fare (that day and hour)" column and field next to the quote ("No quote" when there isn't one, "Not enough data" when there's no history), so staff can see why a report was held.
 - **Not changed:** reports already saved keep their status; the check runs again only when a report is edited.
 
+## Our choices (dates around midnight and the clock change, bug #149, 2026-12-06)
+
+Found at the testing party (Team 4, production). Parts (b) and (c) are PR #165; part (a) is a second PR stacked on it. No model, migration, API or dependency change.
+- **(c) "Saved" dates are New York dates** on My routes and My comparisons, like the rest of the app (fare reports, rides). The database still stores UTC.
+- **(b) A day-plan trip after midnight uses the next day's numbers.** The rule is the one the calendar file already used (US21 part 2): a leave time earlier than or the same as the previous trip's is the next day, and the trips after it follow. `leg_day_offsets()` in `routes/planning.py` is now the one place for it, used by the statistics, the page and the calendar file, so they can't disagree. Sunday after midnight is Monday.
+- **The out-of-order warning stays** (US20: the rider may have meant it, or made a typo), and now says how the trip is counted: "… is before Midtown East (22:00). It is counted as the next day." The trip's heading also says "(next day, Saturday)", and its Best and Worst lines name that day.
+- **(a) Times on the nights the clocks change** (`NycDateTimeField` in `reports/forms.py`, used for fare report ride times and ride post departures). Django refused these with "…couldn't be interpreted in time zone America/New_York; it may be ambiguous or it may not exist."
+  - **Clocks go back** (first Sunday of November): 1:00–1:59 AM happens twice. We take the **first** one (daylight time), the one a rider most likely means by "1:30 AM". The second 1:00–1:59 AM can't be entered; a report an hour off doesn't change the hour's statistics much, and asking every rider which 1:30 they meant would be confusing.
+  - **Clocks go forward** (second Sunday of March): 2:00–2:59 AM doesn't exist. The form says so in plain words: "That time doesn't exist in New York: the clocks jump from 2:00 to 3:00 AM that night. Choose a time before 2:00 AM or from 3:00 AM."
+  - The field returns the time in UTC, because Python never treats an ambiguous New York time as equal to or ordered against a time in another zone, which would break the 30-day and "not in the future" checks.
+
