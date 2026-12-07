@@ -2,11 +2,13 @@
 
 import re
 from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
 from decimal import Decimal
 from unittest.mock import patch
 
 from django.contrib import admin
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import Client, TestCase
 from django.urls import reverse
@@ -16,8 +18,16 @@ from django.utils.html import escape
 from reports import forms as report_forms
 from reports.admin import FareReportAdmin
 from reports.models import FareReport
-from reports.review import review_status, start_of_today
-from zones.models import RouteHourStats, Zone
+from reports.admin import NO_QUOTE
+from reports.review import (
+    RIDESHARE,
+    TAXI,
+    far_from_usual,
+    review_status,
+    start_of_today,
+)
+from reports.views import HELD_MESSAGES
+from zones.models import RideshareRouteHourStats, RouteHourStats, Zone
 from zones.views import NYC_TZ
 
 PASSWORD = "a-strong-test-password-24"
@@ -503,3 +513,216 @@ class ClockTests(FareReportTestData):
         with patch("reports.forms.timezone.now", return_value=later):
             form = report_forms.FareReportForm(self.user, self.data)
             self.assertEqual(form.now, later)
+
+
+class RideshareQuoteReviewTests(FareReportTestData):
+    """#140: the Uber/Lyft quote is checked like the taxi fare, against the
+    route's usual Uber/Lyft fare at that day and hour (US28's table)."""
+
+    def setUp(self):
+        super().setUp()
+        # Midtown → UES: Uber/Lyft average $25.00 at the ride's day and hour.
+        RideshareRouteHourStats.objects.create(
+            pickup_zone=self.midtown,
+            dropoff_zone=self.ues,
+            day_of_week=self.ride.weekday(),
+            hour=self.ride.hour,
+            trip_count=40,
+            avg_duration_min=13.0,
+            fare_min=Decimal("12.00"),
+            fare_avg=Decimal("25.00"),
+            fare_max=Decimal("70.00"),
+            avg_wait_min=4.5,
+            wait_count=40,
+            fare_per_mile=Decimal("6.10"),
+        )
+
+    def far(self, quote, taxi="20.00", dropoff=237):
+        return far_from_usual(
+            161, dropoff, self.ride, Decimal(taxi), quote and Decimal(quote)
+        )
+
+    def test_quote_near_the_usual_rideshare_fare_is_fine(self):
+        for quote in ("8.34", "25.00", "75.00"):
+            with self.subTest(quote=quote):
+                self.assertEqual(self.far(quote), [])
+                self.assertEqual(
+                    review_status(
+                        161, 237, self.ride, Decimal("20.00"), Decimal(quote)
+                    ),
+                    FareReport.VISIBLE,
+                )
+
+    def test_quote_below_a_third_or_above_3_times_is_held(self):
+        for quote in ("8.33", "1.00", "75.01", "450.00"):
+            with self.subTest(quote=quote):
+                self.assertEqual(self.far(quote), [RIDESHARE])
+                self.assertEqual(
+                    review_status(
+                        161, 237, self.ride, Decimal("20.00"), Decimal(quote)
+                    ),
+                    FareReport.HELD,
+                )
+
+    def test_quote_is_compared_with_rideshare_not_taxi_fares(self):
+        # $70 is 3.5 times the taxi average ($20) but under 3 times $25.
+        self.assertEqual(self.far("70.00"), [])
+
+    def test_no_quote_checks_only_the_taxi_fare(self):
+        self.assertEqual(self.far(None), [])
+        self.assertEqual(self.far(None, taxi="150.00"), [TAXI])
+
+    def test_both_far_names_both(self):
+        self.assertEqual(self.far("450.00", taxi="150.00"), [TAXI, RIDESHARE])
+
+    def test_quote_with_too_few_rideshare_trips_is_not_held(self):
+        RideshareRouteHourStats.objects.update(trip_count=4)
+        self.assertEqual(self.far("450.00"), [])
+
+    def test_quote_on_a_route_with_no_rideshare_row_is_not_held(self):
+        self.assertEqual(self.far("450.00", dropoff=132), [])
+
+    def test_saved_report_with_a_far_quote_is_held_and_says_why(self):
+        response = self.post(rideshare_service="uber", rideshare_quote="450.00")
+        report = FareReport.objects.get()
+        self.assertEqual(report.status, FareReport.HELD)
+        self.assertNotIn(report, FareReport.objects.public())
+        page = self.client.get(response.url)
+        self.assertContains(page, escape(HELD_MESSAGES[(RIDESHARE,)]))
+        self.assertNotContains(page, escape(HELD_MESSAGES[(TAXI,)]))
+
+    def test_held_quote_is_left_out_of_the_median_quote(self):
+        # The summary needs 3 public reports (US26).
+        for quote in ("24.00", "25.00", "26.00"):
+            self.make_report(rideshare_service="lyft", rideshare_quote=Decimal(quote))
+        self.post(rideshare_service="uber", rideshare_quote="450.00")
+        summary = self.client.get(
+            reverse("reports:route_reports"), {"from": 161, "to": 237}
+        ).json()
+        self.assertEqual(summary["rideshare_quote_count"], 3)
+        self.assertEqual(summary["median_rideshare_quote"], "25.00")
+
+    def test_taxi_and_quote_both_far_say_both(self):
+        response = self.post(
+            taxi_fare="150.00", rideshare_service="uber", rideshare_quote="450.00"
+        )
+        page = self.client.get(response.url)
+        self.assertContains(page, escape(HELD_MESSAGES[(TAXI, RIDESHARE)]))
+
+    def test_a_normal_quote_is_visible_with_no_held_message(self):
+        response = self.post(rideshare_service="lyft", rideshare_quote="26.00")
+        self.assertEqual(FareReport.objects.get().status, FareReport.VISIBLE)
+        page = self.client.get(response.url)
+        self.assertContains(page, "Thanks! Your fare report was saved.")
+        self.assertNotContains(page, "checked before other riders see it")
+
+    def test_editing_the_quote_back_to_normal_makes_it_visible(self):
+        self.post(rideshare_service="uber", rideshare_quote="450.00")
+        report = FareReport.objects.get()
+        response = self.client.post(
+            reverse("reports:edit_report", args=[report.pk]),
+            {**self.data, "rideshare_service": "uber", "rideshare_quote": "27.00"},
+        )
+        self.assertRedirects(response, reverse("reports:my_reports"))
+        report.refresh_from_db()
+        self.assertEqual(report.status, FareReport.VISIBLE)
+
+    def test_editing_to_a_far_quote_holds_it_and_says_why(self):
+        report = self.make_report(
+            rideshare_service="uber", rideshare_quote=Decimal("26.00")
+        )
+        response = self.client.post(
+            reverse("reports:edit_report", args=[report.pk]),
+            {**self.data, "rideshare_service": "uber", "rideshare_quote": "400.00"},
+            follow=True,
+        )
+        report.refresh_from_db()
+        self.assertEqual(report.status, FareReport.HELD)
+        self.assertContains(response, escape(HELD_MESSAGES[(RIDESHARE,)]))
+
+    def test_admin_shows_the_usual_rideshare_fare_next_to_the_quote(self):
+        staff = get_user_model().objects.create_superuser(
+            "staff@example.com", "staff@example.com", "taxi-route-7319"
+        )
+        self.client.force_login(staff)
+        self.make_report(
+            status=FareReport.HELD,
+            rideshare_service="uber",
+            rideshare_quote=Decimal("450.00"),
+        )
+        self.make_report(taxi_fare=Decimal("21.00"))
+        # JFK → UES has no taxi or Uber/Lyft history at that hour.
+        self.make_report(
+            pickup_zone=self.jfk,
+            dropoff_zone=self.ues,
+            rideshare_service="lyft",
+            rideshare_quote=Decimal("30.00"),
+        )
+        response = self.client.get(reverse("admin:reports_farereport_changelist"))
+        self.assertContains(response, "Usual Uber/Lyft fare (that day and hour)")
+        self.assertContains(response, "$25.00 (40 trips)")
+        self.assertContains(response, NO_QUOTE, count=1)
+        self.assertContains(response, "Not enough data", count=2)
+
+
+class ClockChangeTests(FareReportTestData):
+    """#149 (a): times on the nights the New York clocks change."""
+
+    def clean(self, value):
+        return report_forms.NycDateTimeField().clean(value)
+
+    def test_an_ordinary_evening_time_is_new_york_time(self):
+        self.assertEqual(
+            self.clean("2026-11-20T21:41"),
+            datetime(2026, 11, 21, 2, 41, tzinfo=dt_timezone.utc),
+        )
+
+    def test_a_repeated_time_is_the_first_one(self):
+        # 1:00-1:59 AM happens twice on Nov 1 2026: first in EDT (UTC-4).
+        self.assertEqual(
+            self.clean("2026-11-01T01:30"),
+            datetime(2026, 11, 1, 5, 30, tzinfo=dt_timezone.utc),
+        )
+
+    def test_the_hour_after_the_repeat_is_standard_time(self):
+        self.assertEqual(
+            self.clean("2026-11-01T02:30"),
+            datetime(2026, 11, 1, 7, 30, tzinfo=dt_timezone.utc),
+        )
+
+    def test_a_skipped_time_is_refused_in_plain_words(self):
+        # On Mar 14 2027 the clocks jump from 2:00 to 3:00 AM.
+        with self.assertRaises(ValidationError) as caught:
+            self.clean("2027-03-14T02:30")
+        self.assertEqual(caught.exception.messages, [report_forms.TIME_SKIPPED])
+        self.assertEqual(
+            self.clean("2027-03-14T03:00"),
+            datetime(2027, 3, 14, 7, 0, tzinfo=dt_timezone.utc),
+        )
+
+    def test_a_time_that_already_has_a_zone_is_kept(self):
+        moment = datetime(2026, 11, 1, 1, 30, tzinfo=NYC_TZ)
+        self.assertEqual(self.clean(moment), moment)
+        self.assertEqual(self.clean(moment).utcoffset(), moment.utcoffset())
+
+    def test_empty_and_bad_values_are_still_refused(self):
+        self.assertIsNone(report_forms.NycDateTimeField(required=False).clean(""))
+        with self.assertRaises(ValidationError):
+            self.clean("yesterday")
+
+    def test_a_report_for_1_30_am_on_the_clock_change_night_saves(self):
+        data = {**self.data, "ride_at": "2026-11-01T01:30"}
+        now = datetime(2026, 11, 2, 12, 0, tzinfo=NYC_TZ)
+        form = report_forms.FareReportForm(self.user, data, now=now)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(
+            form.cleaned_data["ride_at"],
+            datetime(2026, 11, 1, 5, 30, tzinfo=dt_timezone.utc),
+        )
+
+    def test_the_form_shows_the_skipped_time_message(self):
+        data = {**self.data, "ride_at": "2027-03-14T02:30"}
+        now = datetime(2027, 3, 15, 12, 0, tzinfo=NYC_TZ)
+        form = report_forms.FareReportForm(self.user, data, now=now)
+        self.assertEqual(form.errors["ride_at"], [report_forms.TIME_SKIPPED])
+        self.assertNotIn("couldn", str(form.errors))

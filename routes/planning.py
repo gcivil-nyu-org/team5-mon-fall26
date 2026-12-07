@@ -341,23 +341,49 @@ def plan_calendar(plan, now, weekly=False):
     }
 
 
+def leg_day_offsets(stops):
+    """Days after the plan's day on which each leg leaves (one per leg).
+
+    A leave time earlier than (or equal to) the previous leg's means the next
+    day, and the legs after it follow: 22:00 then 00:30 gives [0, 1]. Used for
+    the statistics, the page and the calendar file, so they agree (#149 b).
+    """
+    offsets, offset, previous = [], 0, None
+    for stop in stops[:-1]:
+        if previous is not None and stop.leave_time <= previous:
+            offset += 1
+        previous = stop.leave_time
+        offsets.append(offset)
+    return offsets
+
+
 def day_plan_legs(plan, stops):
     """US20: one entry per consecutive pair of stops: route_stats for the hour
-    of the leave time and route_windows for the plan's day (the same functions
-    as /api/routes and /api/routes/windows, so two queries per leg)."""
-    return [
-        {
-            "number": number,
-            "from": start.zone,
-            "to": end.zone,
-            "leave": start.leave_label,
-            "stats": route_stats(
-                start.zone_id, end.zone_id, plan.day_of_week, start.leave_time.hour
-            ),
-            "windows": route_windows(start.zone_id, end.zone_id, plan.day_of_week),
-        }
-        for number, (start, end) in enumerate(zip(stops, stops[1:]), start=1)
-    ]
+    of the leave time and route_windows for the day the leg leaves on (the
+    same functions as /api/routes and /api/routes/windows, so two queries per
+    leg). A leg after midnight uses the next day's numbers (#149 b)."""
+    legs = []
+    pairs = zip(stops, stops[1:])
+    for number, ((start, end), offset) in enumerate(
+        zip(pairs, leg_day_offsets(stops)), start=1
+    ):
+        day = (plan.day_of_week + offset) % 7
+        legs.append(
+            {
+                "number": number,
+                "from": start.zone,
+                "to": end.zone,
+                "leave": start.leave_label,
+                "day_offset": offset,
+                "day": day,
+                "day_name": DAY_NAMES[day],
+                "stats": route_stats(
+                    start.zone_id, end.zone_id, day, start.leave_time.hour
+                ),
+                "windows": route_windows(start.zone_id, end.zone_id, day),
+            }
+        )
+    return legs
 
 
 DAY_PLAN_NO_DATA = "Not enough past trips to estimate this trip at this hour."
@@ -382,16 +408,13 @@ def day_plan_calendar(plan, stops, now, weekly=False):
     legs = day_plan_legs(plan, stops)
     first = stops[0].leave_time
     date = next_occurrence(plan.day_of_week, first.hour, first.minute, now).date()
-    previous = None
     events = []
     for leg, stop in zip(legs, stops):
-        if previous is not None and stop.leave_time <= previous:
-            date += timedelta(days=1)
-        previous = stop.leave_time
+        day = date + timedelta(days=leg["day_offset"])
         start = datetime(
-            date.year,
-            date.month,
-            date.day,
+            day.year,
+            day.month,
+            day.day,
             stop.leave_time.hour,
             stop.leave_time.minute,
             tzinfo=NYC_TZ,

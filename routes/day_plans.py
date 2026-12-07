@@ -34,7 +34,8 @@ def out_of_order_warning(stops):
     """A warning when a leave time is not after the one before it, else None.
 
     Leave times out of order are allowed (the rider may mean it); the page
-    only points them out.
+    only points them out. Such a trip is counted as the next day (#149 b),
+    as in day_plan_legs() and the calendar file.
     """
     timed = [stop for stop in stops if stop.leave_time is not None]
     for earlier, later in zip(timed, timed[1:]):
@@ -47,7 +48,8 @@ def out_of_order_warning(stops):
             return (
                 "Leave times are not in order: "
                 f"{later.zone.name} ({later.leave_label}) {relation} "
-                f"{earlier.zone.name} ({earlier.leave_label})."
+                f"{earlier.zone.name} ({earlier.leave_label}). "
+                "It is counted as the next day."
             )
     return None
 

@@ -1,3 +1,6 @@
+from datetime import datetime
+from datetime import timezone as dt_timezone
+
 from django import forms
 from django.contrib.auth import get_user_model
 from django.db import transaction
@@ -6,7 +9,7 @@ from django.utils import timezone
 from zones.views import NYC_TZ, configure_zone_fields
 
 from .models import MAX_FARE, FareReport
-from .review import DAILY_LIMIT, MAX_AGE, reports_today, review_status
+from .review import DAILY_LIMIT, MAX_AGE, far_from_usual, reports_today
 
 FARE_NOT_POSITIVE = "Enter a taxi fare above $0."
 FARE_TOO_HIGH = "Enter a taxi fare of $500 or less."
@@ -16,6 +19,10 @@ QUOTE_NEEDS_SERVICE = "Choose the rideshare service that gave this quote."
 SERVICE_NEEDS_QUOTE = "Enter the price the rideshare service quoted."
 RIDE_IN_FUTURE = "The ride time can't be in the future."
 RIDE_TOO_OLD = "Report rides from the last 30 days only."
+TIME_SKIPPED = (
+    "That time doesn't exist in New York: the clocks jump from 2:00 to "
+    "3:00 AM that night. Choose a time before 2:00 AM or from 3:00 AM."
+)
 DAILY_LIMIT_REACHED = (
     f"You can submit up to {DAILY_LIMIT} fare reports a day. Try again tomorrow."
 )
@@ -33,8 +40,31 @@ class NycDateTimeField(forms.DateTimeField):
             return super().prepare_value(value)
 
     def to_python(self, value):
-        with timezone.override(NYC_TZ):
-            return super().to_python(value)
+        """Read the typed time as New York time (#149 a).
+
+        Django refuses a time the clock change makes ambiguous or skips with
+        a technical message, so the time is made aware here instead:
+        - 1:00-1:59 AM on the night the clocks go back happens twice; we take
+          the first one (daylight time), as a rider reporting "1:30 AM" most
+          likely means the first time the clock showed it.
+        - 2:00-2:59 AM on the night the clocks go forward doesn't exist; we
+          say so in plain words.
+        """
+        if isinstance(value, datetime) and timezone.is_aware(value):
+            return value
+        with timezone.override(dt_timezone.utc):
+            # Parsed as UTC only to get the typed wall-clock time back.
+            parsed = super().to_python(value)
+        if parsed is None:
+            return None
+        typed = parsed.replace(tzinfo=None)
+        # fold=0 picks the first of two. Returned in UTC: Python never treats
+        # an ambiguous New York time as equal to (or ordered against) a time
+        # in another zone, which would break the 30-day and future checks.
+        moment = typed.replace(tzinfo=NYC_TZ).astimezone(dt_timezone.utc)
+        if moment.astimezone(NYC_TZ).replace(tzinfo=None) != typed:
+            raise forms.ValidationError(TIME_SKIPPED, code="time_skipped")
+        return moment
 
 
 def _check_amount(value, not_positive, too_high):
@@ -139,11 +169,17 @@ class FareReportForm(forms.ModelForm):
                     self.add_error(None, "This report was removed by a moderator.")
                     return None
             report.user = self.user
-            report.status = review_status(
+            # #140: the Uber/Lyft quote is checked too; the view says which
+            # price looked wrong.
+            self.far_from_usual = far_from_usual(
                 report.pickup_zone_id,
                 report.dropoff_zone_id,
                 report.ride_at,
                 report.taxi_fare,
+                report.rideshare_quote,
+            )
+            report.status = (
+                FareReport.HELD if self.far_from_usual else FareReport.VISIBLE
             )
             if report.pk is None:
                 report.save()

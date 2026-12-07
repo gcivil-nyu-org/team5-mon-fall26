@@ -11,6 +11,30 @@ Entry format:
 
 ## Current sprint
 
+### 2026-12-06 — fix-140-rideshare-quote-check (bug #140, found at the testing party)
+**What changed:** the Uber/Lyft quote on a fare report is now checked like the taxi fare, against the route's usual Uber/Lyft fare at that day and hour (`rideshare_route_stats`). `reports/review.py`: `far_from_usual()` (names `taxi`, `rideshare` or both), `review_status()` built on it, `usual_rideshare_fare()`. `reports/forms.py` holds the report when either price is far; `reports/views.py` says which (`HELD_MESSAGES`). `reports/admin.py`: "Usual Uber/Lyft fare" next to the quote. Product Owner decision: check quotes. No model, migration, API or dependency change. Docs: `decisions.md` (bug #140 section).
+
+**Tests:** `RideshareQuoteReviewTests` in `reports/tests/test_fare_reports.py` (the 1/3 and 3x limits, compared with Uber/Lyft not taxi, no quote, too few trips, no row, both far, the three messages, held quote left out of the median, editing back and forth, the admin column). `manage.py test`: 1499 tests, OK (4 skipped), coverage 100%; black, flake8 and the Node tests pass.
+
+**Next step:** PR into `develop`; teammate review. Close #140 by hand after the merge.
+
+### 2026-12-06 — fix-149a-dst-fare-report, part (a) (bug #149; stacked on fix-149-midnight-dst, PR #165)
+**What changed:** `NycDateTimeField.to_python` (`reports/forms.py`) reads the typed time as New York time itself: on the night the clocks go back, 1:00–1:59 AM is the first (daylight-time) one; on the night they go forward, 2:00–2:59 AM is refused with a plain message (`TIME_SKIPPED`). Returned in UTC. The field is shared with ride posts (`rides/forms.py`), so their departure time gets the same fix. No model, migration, API or dependency change. Docs: `decisions.md` (bug #149 section).
+
+**Tests:** `ClockChangeTests` in `reports/tests/test_fare_reports.py` (an ordinary evening time, the repeated 1:30 AM, 2:30 AM after the repeat, the skipped 2:30 AM and its message, empty and bad values, a report for 1:30 AM on Nov 1 saves). `manage.py test`: 1497 tests, OK (4 skipped); black, flake8 and the Node tests pass.
+
+**Next step:** PR into `fix-149-midnight-dst` (GitHub moves it to `develop` when #165 is merged), with "Closes #149" noted for a manual close. Then #140 (Product Owner decision first).
+
+### 2026-12-06 — fix-149-midnight-dst, parts (b) and (c) (bug #149, found at the testing party)
+**What changed:**
+- (c) My routes and My comparisons show the "Saved" date in New York time (`|timezone:"America/New_York"`), so a save at 9:41 PM no longer shows tomorrow's date.
+- (b) A day-plan trip whose leave time is earlier than (or the same as) the one before it is the next day, and now uses that day's numbers. `routes/planning.py` gains `leg_day_offsets()`; `day_plan_legs()` uses it for `route_stats` and `route_windows` and adds `day_offset`, `day` and `day_name` to each leg, and `day_plan_calendar()` dates the events from the same offsets. The page shows "(next day, Saturday)" on such a trip, and its Best and Worst lines name its own day. The out-of-order warning stays, and now ends "It is counted as the next day."
+- No model, migration, API or dependency change. Docs: `decisions.md` (bug #149 section).
+
+**Tests:** `AfterMidnightLegTests` in `routes/tests/test_day_plans.py` (each leg's day, next-day stats and windows, Sunday to Monday, the page text, the calendar description); one "Saved" date test each in `test_manage_saved_routes.py` and `test_saved_comparisons.py`. `manage.py test`: 1490 tests, OK (4 skipped); black, flake8 and the Node tests pass.
+
+**Next step:** part (a), the 1:30 AM fare report on the clock-change night, after #126 is merged (both change `reports/forms.py`). Then #140 (Product Owner decision first).
+
 ### 2026-12-06 — fix-153-phone-header-long-names (bug #153, found at the testing party; built on fix-125)
 **What changed:** CSS only. `accounts/css/site-header.css`: at 600px and below the header wraps under the title on inner pages; on the map and Compare (`site-header--one-row`, set in `_site_header.html`) it stays one row and the links scroll sideways inside it; long emails end in "…". `routes/css/routes.css`: `.routes-page` breaks words longer than the card. `zones/css/map.css`: the selection card does the same, and at phone width it no longer ends 29px past the screen. No model, migration, API or dependency change.
 - Docs: `decisions.md` (bug #153 section).
@@ -30,6 +54,32 @@ Entry format:
 - Milestone: TBD
 
 ## Log
+
+### 2026-12-06 — fix-127-now-fills-form (bug #127, found at the testing party)
+**What changed:**
+- `routes/static/routes/js/cheapest.js`: "Now" fills Day and Start time with the New York day and time it uses.
+- `zones/templates/zones/map.html`: the cheapest-hour Start time takes any minute (`step="60"`); `routes/views.py` docstring updated.
+- Docs: `decisions.md` (bug #127 section).
+
+**Decisions made (also in `decisions.md`):** fill the form rather than clear the result; any minute only for the cheapest-hour picker.
+
+**Tests:** 2 new tests in `zones/tests/cheapest.test.js` (Now fills the form and keeps the result; Find after Now asks for the same time), both failing on develop; `routes/tests/test_cheapest.py` checks `step="60"`. Checked in Chrome: Friday 22:00 → Now shows today and the current New York time, the form is valid, and Find sends the same request.
+
+**Next step:** PR into `develop` with "Fixes #127", built on #130 (merge #130 first).
+
+### 2026-12-06 — fix-130-keyboard-zone-select (bug #130, found at the testing party)
+**What changed:**
+- `zones/templates/zones/map.html`, `zones/static/zones/css/map.css`: "or choose pickup from list" and "or choose dropoff from list" menus under the Pickup and Dropoff rows (`#pickup-choose`, `#dropoff-choose`, class `zone-choose`).
+- `zones/views.py`: `zone_choices()` (zones on the map, borough then name) used by the map and Compare views.
+- `zones/static/zones/js/filters.js`: the menus select zones through `selectRoute()` and reset; the dropoff menu is disabled without a pickup; Enter or Space on a focused zone calls `clickZone()`.
+- `zones/static/zones/js/map.js`: the #143 name-box guard keeps the box of the zone with keyboard focus.
+- Docs: `decisions.md` (bug #130 section).
+
+**Decisions made (also in `decisions.md`):** lists and keys, not one of them; one shared zone list for the map and Compare.
+
+**Tests:** new `KeyboardZoneListTests` in `zones/tests/test_zone_selection.py`; 6 new tests in `zones/tests/select_route.test.js` (lists, Enter/Space, other keys, a day plan stop); 1 new test in `zones/tests/map_hover.test.js` (focus keeps the name box). The new tests fail on develop. 1485 Django tests OK (4 skipped), coverage 100%, 205 Node tests OK, black and flake8 pass. Checked in Chrome: Tab reaches a zone and shows its name box, Enter sets the pickup, Space the dropoff, both lists work, mouse hover and click unchanged.
+
+**Next step:** PR into `develop` with "Fixes #130". When #126 lands, its label helper goes into `zone_choices()` / the two templates. Then #127.
 
 ### 2026-12-04 — fix-152-line-break-length (bug #152, found at the testing party)
 **What changed:**

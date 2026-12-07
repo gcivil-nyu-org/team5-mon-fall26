@@ -41,6 +41,8 @@ def map_view(request, saved_route=None):
             # US29 #76: the surge legend states the rule's numbers.
             "surge_ratio": settings.SURGE_FARE_PER_MILE_RATIO,
             "min_trip_count": settings.MIN_TRIP_COUNT,
+            # #130: Pickup and Dropoff lists, so the map works without a mouse.
+            "zone_choices": map_zone_choices(borough_first=True),
         },
     )
 

@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -199,3 +200,12 @@ class ManageSavedRoutesTests(TestCase):
             client.post(self.route_url("delete_saved_route")).status_code, 403
         )
         self.assertTrue(SavedRoute.objects.filter(pk=self.route.pk).exists())
+
+    def test_saved_date_is_the_new_york_date(self):
+        # #149 (c). 02:41 UTC on Nov 21 is 9:41 PM on Fri Nov 20 in New York (EST).
+        SavedRoute.objects.filter(pk=self.route.pk).update(
+            created_at=datetime(2026, 11, 21, 2, 41, tzinfo=timezone.utc)
+        )
+        page = self.client.get(reverse("routes:my_routes"))
+        self.assertContains(page, "Saved Nov 20, 2026")
+        self.assertNotContains(page, "Saved Nov 21, 2026")
