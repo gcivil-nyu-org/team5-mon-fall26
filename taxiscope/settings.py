@@ -167,3 +167,13 @@ SURGE_FARE_PER_MILE_RATIO = Decimal("1.25")
 # Directory for collected static files in production (served by the Elastic
 # Beanstalk proxy, see .ebextensions/01_static.config)
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+
+# HTTPS through CloudFront. The AWS environments set BEHIND_HTTPS_PROXY=True;
+# local development leaves it off. CloudFront terminates HTTPS and sends
+# CloudFront-Forwarded-Proto, which tells Django the visitor used https.
+if env.bool("BEHIND_HTTPS_PROXY", default=False):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_CLOUDFRONT_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
